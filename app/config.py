@@ -26,6 +26,7 @@ def _resolve_database_url() -> str:
     if not url:
         db_path = (DATA_DIR / "inventario.db").resolve()
         return f"sqlite:///{db_path.as_posix()}"
+    url = url.strip().strip("'\"")
     if url.startswith("postgres://"):
         return url.replace("postgres://", "postgresql://", 1)
     return url

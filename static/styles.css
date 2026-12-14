@@ -697,12 +697,82 @@ html, body {
 }
 
 /* Scanner */
-#scanner-reader {
+.modal-scanner-top {
+  z-index: 200 !important;
+}
+
+.scanner-viewport {
+  position: relative;
   width: 100%;
   border-radius: 12px;
   overflow: hidden;
   background: #0f172a;
-  min-height: 240px;
+  aspect-ratio: 4 / 3;
+  max-height: 52vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scanner-viewport video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.scanner-overlay {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.scanner-reticle {
+  width: 88%;
+  height: 52%;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.42);
+  position: relative;
+}
+
+.scanner-laser {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 50%;
+  height: 2px;
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+  animation: laserPulse 1.6s ease-in-out infinite;
+}
+
+@keyframes laserPulse {
+  0%, 100% { opacity: 0.35; transform: translateY(-10px); }
+  50% { opacity: 1; transform: translateY(10px); }
+}
+
+.scanner-status {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  text-align: center;
+  margin-top: 8px;
+}
+
+.scanner-zoom-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 0.84rem;
+  color: var(--text-muted);
+}
+
+.scanner-zoom-row input[type="range"] {
+  flex: 1;
 }
 
 .alert {
@@ -742,7 +812,7 @@ html, body {
   top: 16px;
   right: 16px;
   left: 16px;
-  z-index: 90;
+  z-index: 300;
   display: flex;
   flex-direction: column;
   align-items: center;

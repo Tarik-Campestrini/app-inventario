@@ -1,10 +1,11 @@
-const CACHE_NAME = "patrimonioti-v1";
+const CACHE_NAME = "patrimonioti-v2";
 const SHELL_ASSETS = [
   "/",
-  "/static/styles.css",
-  "/static/app.js",
+  "/static/styles.css?v=2",
+  "/static/app.js?v=2",
   "/static/icon.svg",
-  "/static/vendor/html5-qrcode.min.js",
+  "/static/vendor/zxing-reader.js",
+  "/static/vendor/zxing_reader.wasm",
   "/manifest.json"
 ];
 

@@ -47,7 +47,8 @@ def test_pwa_and_health(client: TestClient):
     assert client.get("/").status_code == 200
     assert client.get("/manifest.json").status_code == 200
     assert client.get("/sw.js").status_code == 200
-    assert client.get("/static/vendor/html5-qrcode.min.js").status_code == 200
+    assert client.get("/static/vendor/zxing-reader.js").status_code == 200
+    assert client.get("/static/vendor/zxing_reader.wasm").status_code == 200
 
 
 def test_auth_and_users(client: TestClient):

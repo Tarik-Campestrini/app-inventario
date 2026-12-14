@@ -1,7 +1,10 @@
 from contextlib import asynccontextmanager
 from datetime import datetime
+import mimetypes
 from pathlib import Path
 from urllib.parse import unquote
+
+mimetypes.add_type("application/wasm", ".wasm")
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Query, Request, Response, UploadFile, status
 from fastapi.responses import FileResponse, StreamingResponse

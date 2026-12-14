@@ -9,7 +9,7 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" href="/static/icon.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
 </head>
 <body>
   <div id="toast-container" class="toast-container"></div>
@@ -266,32 +266,6 @@
     </nav>
   </div>
 
-  <!-- MODAL: BARCODE SCANNER -->
-  <div id="modal-scanner" class="modal-backdrop hidden">
-    <div class="modal-panel">
-      <div class="modal-header">
-        <h3 id="scanner-modal-title">Ler Código de Barras</h3>
-        <button class="modal-close" id="btn-close-scanner">&times;</button>
-      </div>
-      <div id="scanner-https-warn" class="alert alert-warn hidden">
-        A câmera ao vivo exige <strong>HTTPS</strong> no celular. Inicie o servidor com <code>--https</code> ou use o botão <strong>Ler de uma Foto</strong> abaixo.
-      </div>
-      <div id="scanner-error" class="alert alert-danger hidden"></div>
-      <div id="scanner-reader"></div>
-      <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
-        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-toggle-torch">Lanterna</button>
-        <label class="btn btn-ghost btn-sm" style="cursor: pointer;">
-          Ler de uma Foto
-          <input type="file" id="scanner-file-input" accept="image/*" capture="environment" class="hidden" />
-        </label>
-      </div>
-      <form id="scanner-manual-fallback" class="manual-lookup-row" style="margin-top: 12px;">
-        <input id="scanner-manual-code" class="form-control" type="text" placeholder="Digitar código manualmente..." />
-        <button type="submit" class="btn btn-primary">Usar</button>
-      </form>
-    </div>
-  </div>
-
   <!-- MODAL: EQUIPMENT CREATE / EDIT -->
   <div id="modal-equipment" class="modal-backdrop hidden">
     <div class="modal-panel">
@@ -546,7 +520,50 @@
     </div>
   </div>
 
-  <script src="/static/vendor/html5-qrcode.min.js"></script>
-  <script src="/static/app.js"></script>
+  <!-- MODAL: BARCODE & QR SCANNER (SEMPRE NO TOPO DE TODOS OS MODAIS) -->
+  <div id="modal-scanner" class="modal-backdrop modal-scanner-top hidden">
+    <div class="modal-panel">
+      <div class="modal-header">
+        <h3 id="scanner-modal-title">Ler Código de Barras / QR Code</h3>
+        <button class="modal-close" id="btn-close-scanner" aria-label="Fechar câmera">&times;</button>
+      </div>
+      <div id="scanner-https-warn" class="alert alert-warn hidden">
+        A câmera ao vivo exige <strong>HTTPS</strong> no celular. Use o link HTTPS ou o botão <strong>Ler de uma Foto</strong> abaixo.
+      </div>
+      <div id="scanner-error" class="alert alert-danger hidden"></div>
+
+      <div class="scanner-viewport">
+        <video id="scanner-video" autoplay playsinline muted></video>
+        <div class="scanner-overlay">
+          <div class="scanner-reticle">
+            <div class="scanner-laser"></div>
+          </div>
+        </div>
+      </div>
+      <div id="scanner-status" class="scanner-status">Iniciando câmera...</div>
+
+      <div id="scanner-zoom-row" class="scanner-zoom-row hidden">
+        <span>Zoom:</span>
+        <input type="range" id="scanner-zoom-slider" min="1" max="3" step="0.1" value="1" />
+        <span id="scanner-zoom-value">1.0x</span>
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-switch-camera">Trocar Câmera</button>
+        <button type="button" class="btn btn-outline btn-sm hidden" id="btn-toggle-torch">Ligar Lanterna</button>
+        <label class="btn btn-ghost btn-sm" style="cursor: pointer;">
+          Ler de uma Foto
+          <input type="file" id="scanner-file-input" accept="image/*" capture="environment" class="hidden" />
+        </label>
+      </div>
+      <form id="scanner-manual-fallback" class="manual-lookup-row" style="margin-top: 12px;">
+        <input id="scanner-manual-code" class="form-control" type="text" placeholder="Digitar código manualmente..." />
+        <button type="submit" class="btn btn-primary">Usar</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/vendor/zxing-reader.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>

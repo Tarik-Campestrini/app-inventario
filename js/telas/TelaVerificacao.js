@@ -205,13 +205,18 @@ export class TelaVerificacao {
     const serieTexto = eq.numeroSerie ? escaparHtml(eq.numeroSerie) : "Não informado";
     const sufixo = sessaoId ? `conf-${sessaoId}` : "inicio";
 
+    const ipsFormatados =
+      eq.listaIps.length > 0
+        ? eq.listaIps.map((ip) => `<div class="mono" style="font-size:0.84rem;">${escaparHtml(ip)}</div>`).join("")
+        : "Não informado";
+
     container.innerHTML = `
       <div class="cartao cartao-verificacao">
         <div class="verificacao-cabecalho">
           <div>
             <span class="etiqueta-patrimonio">${escaparHtml(eq.patrimonio)}</span>
             ${eq.nome ? `<span class="selo selo-neutro mono" style="margin-left: 6px;">${escaparHtml(eq.nome)}</span>` : ""}
-            <h3 style="margin-top: 8px;">${escaparHtml(eq.resumo)}</h3>
+            <h3 style="margin-top: 8px;">${escaparHtml(eq.resumo || eq.nome)}</h3>
             <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
               ${seloStatusEquipamento(eq.status)}
               ${seloStatusConferencia(eq.ultimaConferenciaStatus)}
@@ -231,18 +236,53 @@ export class TelaVerificacao {
 
         <div class="grade-informacoes">
           <div class="bloco-info">
-            <span>Localização Atual</span>
-            <strong>${escaparHtml(eq.localizacao || "Não informada")}</strong>
+            <span>Nome</span>
+            <strong class="mono">${escaparHtml(eq.nome || "—")}</strong>
           </div>
           <div class="bloco-info">
-            <span>Usuário / Responsável</span>
-            <strong>${escaparHtml(eq.responsavel || "Não informado")}</strong>
+            <span>Entidade</span>
+            <strong>${escaparHtml(eq.entidade || "—")}</strong>
           </div>
-          ${
-            eq.entidade
-              ? `<div class="bloco-info"><span>Entidade (GLPI)</span><strong>${escaparHtml(eq.entidade)}</strong></div>`
-              : ""
-          }
+          <div class="bloco-info">
+            <span>Tipo</span>
+            <strong>${escaparHtml(eq.tipo || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Fabricante</span>
+            <strong>${escaparHtml(eq.marca || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Modelo</span>
+            <strong>${escaparHtml(eq.modelo || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Número de Inventário</span>
+            <strong class="mono">${escaparHtml(eq.patrimonio || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Status</span>
+            <strong>${escaparHtml(eq.status || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Usuário</span>
+            <strong>${escaparHtml(eq.responsavel || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Número de Série</span>
+            <strong class="mono">${escaparHtml(eq.numeroSerie || "—")}</strong>
+          </div>
+          <div class="bloco-info">
+            <span>Última Atualização</span>
+            <strong>${formatarDataHora(eq.atualizadoEm || eq.criadoEm)}</strong>
+          </div>
+          <div class="bloco-info" style="grid-column: 1 / -1;">
+            <span>Localização</span>
+            <strong>${escaparHtml(eq.localizacao || "Não informada")}</strong>
+          </div>
+          <div class="bloco-info" style="grid-column: 1 / -1;">
+            <span>Conectividade - IP</span>
+            <strong>${ipsFormatados}</strong>
+          </div>
           <div class="bloco-info">
             <span>Última Conferência</span>
             <strong>${eq.ultimaConferenciaEm ? formatarDataHora(eq.ultimaConferenciaEm) : "Nunca conferido"}</strong>

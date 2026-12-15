@@ -10,10 +10,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=9" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=9" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=9" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=9" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=11" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=11" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=11" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=11" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -413,9 +413,15 @@
           <input id="eq-motivo" class="campo" placeholder="Ex: Transferência de setor" />
         </div>
 
-        <div class="grupo-campo">
-          <label for="eq-rede">Rede (GLPI)</label>
-          <input id="eq-rede" class="campo" placeholder="Opcional (campo Rede do GLPI)" />
+        <div class="linha-formulario">
+          <div class="grupo-campo">
+            <label for="eq-ip">Conectividade - IP (GLPI)</label>
+            <input id="eq-ip" class="campo mono" placeholder="Ex: 10.106.12.207" />
+          </div>
+          <div class="grupo-campo">
+            <label for="eq-rede">Rede (GLPI)</label>
+            <input id="eq-rede" class="campo" placeholder="Opcional" />
+          </div>
         </div>
 
         <div class="grupo-campo">
@@ -605,6 +611,10 @@
                 <select id="map-entidade" class="campo campo-map"></select>
               </div>
               <div class="grupo-campo">
+                <label for="map-conectividadeIp">Conectividade - IP (GLPI)</label>
+                <select id="map-conectividadeIp" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
                 <label for="map-rede">Rede (GLPI)</label>
                 <select id="map-rede" class="campo campo-map"></select>
               </div>
@@ -756,6 +766,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=9"></script>
+  <script type="module" src="./js/principal.js?v=11"></script>
 </body>
 </html>

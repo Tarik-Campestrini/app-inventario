@@ -137,6 +137,7 @@ export class TelaEquipamentos {
         responsavel: obterElemento("eq-responsavel").value.trim(),
         status: obterElemento("eq-status").value,
         rede: obterElemento("eq-rede").value.trim(),
+        conectividadeIp: obterElemento("eq-ip").value.trim(),
         observacoes: obterElemento("eq-obs").value.trim(),
       };
       const motivo = obterElemento("eq-motivo").value.trim();
@@ -316,9 +317,13 @@ export class TelaEquipamentos {
             </div>
           </div>
           <div class="item-equipamento-meta">
+            <span><strong>Tipo:</strong> ${escaparHtml(eq.tipo || "—")}</span>
+            <span><strong>Fabricante:</strong> ${escaparHtml(eq.marca || "—")}</span>
+            <span><strong>Modelo:</strong> ${escaparHtml(eq.modelo || "—")}</span>
             <span><strong>Nº Série:</strong> <span class="mono">${escaparHtml(eq.numeroSerie || "—")}</span></span>
+            <span><strong>Usuário:</strong> ${escaparHtml(eq.responsavel || "—")}</span>
             <span><strong>Local:</strong> ${escaparHtml(eq.localizacao || "—")}</span>
-            <span><strong>Resp.:</strong> ${escaparHtml(eq.responsavel || "—")}</span>
+            ${eq.ipv4Principal ? `<span><strong>IP:</strong> <span class="mono">${escaparHtml(eq.ipv4Principal)}</span></span>` : ""}
           </div>
           <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
             <button class="botao botao-fantasma botao-pequeno" data-acao="verificar" data-patrimonio="${escaparHtml(eq.patrimonio)}">Verificar</button>
@@ -350,6 +355,7 @@ export class TelaEquipamentos {
     obterElemento("eq-responsavel").value = eq ? eq.responsavel : "";
     obterElemento("eq-status").value = eq ? eq.status : "Em Uso";
     obterElemento("eq-rede").value = eq ? eq.rede : "";
+    obterElemento("eq-ip").value = eq ? eq.conectividadeIp : "";
     obterElemento("eq-obs").value = eq ? eq.observacoes : "";
     obterElemento("eq-local-original").value = eq ? eq.localizacao : "";
     obterElemento("eq-resp-original").value = eq ? eq.responsavel : "";

@@ -30,6 +30,7 @@ create table if not exists public.equipamentos (
     status in ('Em Uso', 'Validar', 'Estoque', 'Defeito', 'Baixado', 'Ativo', 'Em manutenção', 'Em estoque')
   ),
   rede text not null default '',
+  conectividade_ip text not null default '',
   observacoes text not null default '',
   ultima_conferencia_em timestamptz,
   ultima_conferencia_status text check (ultima_conferencia_status in ('ok', 'divergente') or ultima_conferencia_status is null),
@@ -43,6 +44,7 @@ create table if not exists public.equipamentos (
 alter table public.equipamentos add column if not exists nome text not null default '';
 alter table public.equipamentos add column if not exists entidade text not null default '';
 alter table public.equipamentos add column if not exists rede text not null default '';
+alter table public.equipamentos add column if not exists conectividade_ip text not null default '';
 alter table public.equipamentos drop constraint if exists equipamentos_status_check;
 alter table public.equipamentos add constraint equipamentos_status_check check (
   status in ('Em Uso', 'Validar', 'Estoque', 'Defeito', 'Baixado', 'Ativo', 'Em manutenção', 'Em estoque')

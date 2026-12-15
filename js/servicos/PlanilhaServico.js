@@ -16,9 +16,15 @@ const APELIDOS_COLUNAS = {
   orgao: "entidade",
   secretaria: "entidade",
 
-  // Rede (GLPI)
+  // Rede / Conectividade - IP (GLPI)
   rede: "rede",
   network: "rede",
+  conectividade_ip: "conectividadeIp",
+  conectividade: "conectividadeIp",
+  ip: "conectividadeIp",
+  ips: "conectividadeIp",
+  endereco_ip: "conectividadeIp",
+  enderecos_ip: "conectividadeIp",
 
   // Patrimônio / Número de inventário (GLPI)
   numero_de_inventario: "patrimonio",
@@ -335,6 +341,21 @@ export function normalizarCabecalho(texto) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "_")
     .replace(/^_+|_+$/g, "");
+}
+
+function limparIps(valor) {
+  if (valor === null || valor === undefined) return "";
+  const itens = String(valor)
+    .split(/[\r\n,;|]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const unicos = [...new Set(itens)];
+  unicos.sort((a, b) => {
+    const aV4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(a) ? 0 : 1;
+    const bV4 = /^\d{1,3}(\.\d{1,3}){3}$/.test(b) ? 0 : 1;
+    return aV4 - bV4;
+  });
+  return unicos.join("\n");
 }
 
 function limparCelula(valor) {
@@ -660,7 +681,7 @@ export class PlanilhaServico {
         "Número de serie": "PE08F3FA",
         "Última atualização": formatarDataGlpi(new Date().toISOString()),
         "Localização": "Escritório Regional de Governo Registro",
-        Rede: "",
+        "Conectividade - IP": "10.106.12.207",
       },
       {
         Nome: "NBKREGISTRO001",
@@ -674,7 +695,7 @@ export class PlanilhaServico {
         "Número de serie": "PE087EGW",
         "Última atualização": formatarDataGlpi(new Date().toISOString()),
         "Localização": "Escritório Regional de Governo Registro",
-        Rede: "",
+        "Conectividade - IP": "10.106.12.196",
       },
     ];
     const pasta = XLSX.utils.book_new();
@@ -700,7 +721,7 @@ export class PlanilhaServico {
       "Número de serie",
       "Última atualização",
       "Localização",
-      "Rede",
+      "Conectividade - IP",
     ];
     const escaparCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const linhas = [cabecalho.map(escaparCsv).join(";")];
@@ -719,7 +740,7 @@ export class PlanilhaServico {
           eq.numeroSerie || "",
           formatarDataGlpi(eq.atualizadoEm || eq.ultimaConferenciaEm || eq.criadoEm),
           eq.localizacao || "",
-          eq.rede || "",
+          eq.conectividadeIp || eq.rede || "",
         ]
           .map(escaparCsv)
           .join(";")
@@ -743,7 +764,7 @@ export class PlanilhaServico {
       "Usuário": r.responsavel,
       "Número de serie": r.numeroSerie,
       "Localização": r.localizacao,
-      Rede: r.rede || "",
+      "Conectividade - IP": r.conectividadeIp || "",
       "Observações": r.observacoes,
     }));
     const pasta = XLSX.utils.book_new();
@@ -765,6 +786,7 @@ export class PlanilhaServico {
       "Número de serie": eq.numeroSerie,
       "Última atualização": formatarDataGlpi(eq.atualizadoEm || eq.criadoEm),
       "Localização": eq.localizacao,
+      "Conectividade - IP": eq.conectividadeIp,
       Rede: eq.rede,
       "Observações": eq.observacoes,
       "Última Conferência":
@@ -969,6 +991,7 @@ export class PlanilhaServico {
       responsavel: "",
       status: "",
       rede: "",
+      conectividadeIp: "",
       observacoes: "",
     };
 
@@ -1000,6 +1023,7 @@ export class PlanilhaServico {
         else if (/tipo|categ|class/.test(norm)) campoDetectado = "tipo";
         else if (/status|situac|estado/.test(norm)) campoDetectado = "status";
         else if (/entidad/.test(norm)) campoDetectado = "entidade";
+        else if (/conectividade|_ip$|^ip$/.test(norm)) campoDetectado = "conectividadeIp";
         else if (/rede|network/.test(norm)) campoDetectado = "rede";
         else if (/obs|nota|coment/.test(norm)) campoDetectado = "observacoes";
       }
@@ -1061,6 +1085,7 @@ export class PlanilhaServico {
           responsavel: item.responsavel || anterior.responsavel,
           status: item.status || anterior.status,
           rede: item.rede || anterior.rede,
+          conectividadeIp: item.conectividadeIp || anterior.conectividadeIp,
           observacoes: item.observacoes || anterior.observacoes,
         });
       } else {
@@ -1121,6 +1146,7 @@ export class PlanilhaServico {
         const nomeGlpi = limparCelula(lerCampo(linha, "nome"));
         const entidadeGlpi = limparCelula(lerCampo(linha, "entidade"));
         const redeGlpi = limparCelula(lerCampo(linha, "rede"));
+        const conectividadeIpGlpi = limparIps(lerCampo(linha, "conectividadeIp"));
         let localizacao = limparCelula(lerCampo(linha, "localizacao"));
         let responsavel = limparCelula(lerCampo(linha, "responsavel"));
         if (ehValorVazioSemantico(responsavel)) responsavel = "";
@@ -1195,6 +1221,7 @@ export class PlanilhaServico {
             responsavel,
             status,
             rede: redeGlpi,
+            conectividadeIp: conectividadeIpGlpi,
             observacoes: obsBase,
           });
           linhaGerouAlgumItem = true;
@@ -1234,6 +1261,7 @@ export class PlanilhaServico {
               responsavel,
               status,
               rede: redeGlpi,
+              conectividadeIp: conectividadeIpGlpi,
               observacoes: obsVinculo,
             });
             equipamentosExtrasDesmembrados += 1;
@@ -1342,6 +1370,7 @@ export class PlanilhaServico {
             responsavel: registro.responsavel || atual.responsavel,
             status: registro.status || atual.status,
             rede: registro.rede || atual.rede,
+            conectividadeIp: registro.conectividadeIp || atual.conectividadeIp,
             observacoes: registro.observacoes || atual.observacoes,
           });
           try {

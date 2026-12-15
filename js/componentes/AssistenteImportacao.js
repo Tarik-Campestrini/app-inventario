@@ -12,6 +12,7 @@ const CAMPOS_MAPEAMENTO = [
   "localizacao",
   "responsavel",
   "status",
+  "conectividadeIp",
   "rede",
   "observacoes",
 ];

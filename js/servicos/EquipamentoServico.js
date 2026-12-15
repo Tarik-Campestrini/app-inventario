@@ -102,6 +102,7 @@ export class EquipamentoServico {
       consulta = consulta.or(
         [
           `nome.ilike.${padrao}`,
+          `entidade.ilike.${padrao}`,
           `patrimonio.ilike.${padrao}`,
           `numero_serie.ilike.${padrao}`,
           `tipo.ilike.${padrao}`,
@@ -109,6 +110,7 @@ export class EquipamentoServico {
           `modelo.ilike.${padrao}`,
           `localizacao.ilike.${padrao}`,
           `responsavel.ilike.${padrao}`,
+          `conectividade_ip.ilike.${padrao}`,
         ].join(",")
       );
     }

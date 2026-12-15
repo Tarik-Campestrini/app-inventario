@@ -82,16 +82,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 12px;
   box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
-}
-
-.barra-topo-esquerda {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
 }
 
 .barra-topo-marca {
@@ -100,6 +92,7 @@
   gap: 10px;
   font-weight: 700;
   font-size: 1.05rem;
+  flex-shrink: 0;
 }
 
 .barra-topo-marca img {
@@ -108,62 +101,141 @@
   border-radius: 8px;
 }
 
-.barra-topo-regional {
+.barra-topo-direita {
   display: flex;
   align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
-.seletor-regional-topo {
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  border-radius: 8px;
-  padding: 5px 10px;
-  font-size: 0.82rem;
-  font-weight: 700;
-  cursor: pointer;
-  max-width: 220px;
-}
-
-.seletor-regional-topo option {
-  background: #0f172a;
-  color: #ffffff;
-}
-
-.etiqueta-regional-topo {
-  display: inline-flex;
+.barra-topo-perfil {
+  display: flex;
   align-items: center;
-  background: rgba(255, 255, 255, 0.16);
-  color: #f8fafc;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  gap: 9px;
+}
+
+.barra-topo-avatar {
+  width: 34px;
+  height: 34px;
   border-radius: 999px;
-  padding: 4px 10px;
-  font-size: 0.78rem;
+  background: rgba(255, 255, 255, 0.18);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.barra-topo-avatar svg {
+  width: 18px;
+  height: 18px;
+}
+
+.barra-topo-usuario-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.2;
+}
+
+.barra-topo-nome {
+  font-size: 0.86rem;
   font-weight: 700;
+  color: #ffffff;
+  max-width: 190px;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.barra-topo-usuario {
+.barra-topo-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 3px;
+  flex-wrap: wrap;
+}
+
+.badge-topo-regional {
+  display: inline-flex;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.18);
+  color: #f8fafc;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 0.69rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.badge-topo-perfil {
+  display: none;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.1);
+  color: #cbd5e1;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  padding: 1px 7px;
+  font-size: 0.66rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+}
+
+.btn-sair-topo {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  background: rgba(255, 255, 255, 0.12);
+  color: #fecaca;
+  border: 1px solid rgba(254, 202, 202, 0.25);
+  border-radius: 8px;
+  padding: 6px 11px;
   font-size: 0.82rem;
-  color: #e2e8f0;
-  text-align: right;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.btn-sair-topo svg {
+  width: 15px;
+  height: 15px;
+}
+
+.btn-sair-topo:hover {
+  background: rgba(220, 38, 38, 0.35);
+  color: #ffffff;
 }
 
 .nav-desktop {
   display: none;
-  gap: 6px;
+  gap: 4px;
+  align-items: center;
 }
 
 .nav-desktop button {
   background: transparent;
   border: none;
   color: #cbd5e1;
-  padding: 8px 14px;
+  padding: 7px 11px;
   border-radius: 8px;
   font-weight: 600;
-  font-size: 0.9rem;
+  font-size: 0.86rem;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
   transition: background 0.15s, color 0.15s;
+}
+
+.nav-desktop button svg {
+  width: 16px;
+  height: 16px;
+  opacity: 0.9;
 }
 
 .nav-desktop button:hover {
@@ -227,7 +299,7 @@
   color: var(--cor-primaria);
 }
 
-@media (min-width: 768px) {
+@media (min-width: 900px) {
   .estrutura-app {
     padding-bottom: 24px;
   }
@@ -238,5 +310,10 @@
 
   .nav-desktop {
     display: flex;
+  }
+
+  .badge-topo-perfil,
+  .btn-sair-topo {
+    display: inline-flex;
   }
 }

@@ -1,6 +1,6 @@
 import { GerenciadorEstado } from "./nucleo/estado.js";
 import { obterConfiguracaoSupabase } from "./nucleo/configuracao.js";
-import { escaparHtml, exibirAviso, obterElemento } from "./nucleo/utilitarios.js";
+import { exibirAviso, obterElemento } from "./nucleo/utilitarios.js";
 
 import { AutenticacaoServico } from "./servicos/AutenticacaoServico.js";
 import { RegionalServico } from "./servicos/RegionalServico.js";
@@ -112,11 +112,9 @@ export class AplicacaoInventario {
       btn.addEventListener("click", () => this.trocarAba(btn.dataset.aba));
     });
 
-    obterElemento("seletor-regional-topo").addEventListener("change", (e) => {
-      const novoId = Number(e.target.value);
-      if (novoId) {
-        this.selecionarRegionalAtiva(novoId, false, true);
-      }
+    obterElemento("btn-sair-topo").addEventListener("click", async () => {
+      await this.autenticacaoServico.sair().catch(() => {});
+      this.sairDoSistema();
     });
   }
 
@@ -156,26 +154,10 @@ export class AplicacaoInventario {
     const u = this.estado.usuarioAtual;
     if (!u) return;
 
-    obterElemento("barra-topo-usuario").textContent = `${u.nomeCompleto} (${u.rotuloPerfil})`;
-
-    const seletor = obterElemento("seletor-regional-topo");
-    const etiqueta = obterElemento("etiqueta-regional-topo");
-    const regionaisAtivas = (this.estado.regionaisDisponiveis || []).filter((r) => r.ativa);
     const ativa = this.estado.regionalAtiva;
-
-    if (u.ehSuperAdmin) {
-      seletor.classList.remove("oculto");
-      etiqueta.classList.add("oculto");
-      const opcoes = regionaisAtivas.length ? regionaisAtivas : this.estado.regionaisDisponiveis;
-      seletor.innerHTML = opcoes
-        .map((r) => `<option value="${r.id}">${escaparHtml(r.nome)}</option>`)
-        .join("");
-      if (ativa) seletor.value = String(ativa.id);
-    } else {
-      seletor.classList.add("oculto");
-      etiqueta.classList.remove("oculto");
-      etiqueta.textContent = (ativa && ativa.nome) || u.regionalNome || "Sem Regional";
-    }
+    obterElemento("barra-topo-nome").textContent = u.nomeCompleto;
+    obterElemento("barra-topo-regional").textContent = (ativa && ativa.nome) || u.regionalNome || "Sem Regional";
+    obterElemento("barra-topo-perfil-badge").textContent = u.rotuloPerfil;
   }
 
   selecionarRegionalAtiva(regionalId, irParaVerificacao = false, notificar = false) {

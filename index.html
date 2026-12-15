@@ -10,10 +10,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=14" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=14" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=14" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=14" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=15" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=15" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=15" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=15" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -94,25 +94,54 @@
   <!-- ESTRUTURA PRINCIPAL DO APP -->
   <div id="estrutura-app" class="estrutura-app oculto">
     <header class="barra-topo">
-      <div class="barra-topo-esquerda">
-        <div class="barra-topo-marca">
-          <img src="./imagens/icone.svg" alt="" />
-          <span>PatrimônioTI</span>
-        </div>
-        <div class="barra-topo-regional">
-          <select id="seletor-regional-topo" class="seletor-regional-topo oculto" aria-label="Selecionar Regional"></select>
-          <span id="etiqueta-regional-topo" class="etiqueta-regional-topo oculto"></span>
-        </div>
+      <div class="barra-topo-marca">
+        <img src="./imagens/icone.svg" alt="" />
+        <span>PatrimônioTI</span>
       </div>
       <nav class="nav-desktop" id="nav-desktop">
-        <button data-aba="verificacao" class="ativo">Ler / Verificar</button>
-        <button data-aba="equipamentos">Equipamentos</button>
-        <button data-aba="conferencia">Conferência</button>
-        <button data-aba="movimentacoes">Movimentações</button>
-        <button data-aba="admin" class="oculto">Admin</button>
-        <button data-aba="conta">Conta</button>
+        <button data-aba="verificacao" class="ativo">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="8" y1="8" x2="8" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="16" y1="8" x2="16" y2="16"/></svg>
+          Ler / Verificar
+        </button>
+        <button data-aba="equipamentos">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          Equipamentos
+        </button>
+        <button data-aba="conferencia">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+          Conferência
+        </button>
+        <button data-aba="movimentacoes">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+          Movimentações
+        </button>
+        <button data-aba="admin" class="oculto">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Painel
+        </button>
+        <button data-aba="conta">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          Conta
+        </button>
       </nav>
-      <div class="barra-topo-usuario" id="barra-topo-usuario"></div>
+      <div class="barra-topo-direita">
+        <div class="barra-topo-perfil">
+          <div class="barra-topo-avatar" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+          </div>
+          <div class="barra-topo-usuario-info">
+            <div class="barra-topo-nome" id="barra-topo-nome"></div>
+            <div class="barra-topo-badges">
+              <span class="badge-topo-regional" id="barra-topo-regional"></span>
+              <span class="badge-topo-perfil" id="barra-topo-perfil-badge"></span>
+            </div>
+          </div>
+        </div>
+        <button type="button" class="btn-sair-topo" id="btn-sair-topo" title="Sair do sistema">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+          <span>Sair</span>
+        </button>
+      </div>
     </header>
 
     <main class="conteudo-principal">
@@ -933,6 +962,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=14"></script>
+  <script type="module" src="./js/principal.js?v=15"></script>
 </body>
 </html>

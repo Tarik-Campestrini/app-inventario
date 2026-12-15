@@ -278,7 +278,7 @@ export class TelaAdmin {
             <div>
               <span class="etiqueta-patrimonio" style="font-size: 0.84rem;">${escaparHtml(r.codigo)}</span>
               <strong style="margin-left: 8px; font-size: 1rem;">${escaparHtml(r.nome)}</strong>
-              ${r.id === ativaId ? `<span class="selo selo-info" style="margin-left: 6px;">Ativa no topo</span>` : ""}
+              ${r.id === ativaId ? `<span class="selo selo-info" style="margin-left: 6px;">Regional ativa</span>` : ""}
             </div>
             <span class="selo ${r.ativa ? "selo-ok" : "selo-perigo"}">${r.ativa ? "Ativa" : "Inativa"}</span>
           </div>

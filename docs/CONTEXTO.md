@@ -70,6 +70,7 @@ app_inventario/
 │   │   ├── ConferenciaServico.js
 │   │   └── PlanilhaServico.js
 │   ├── componentes/
+│   │   ├── AssistenteImportacao.js     # Assistente inteligente de limpeza e mapeamento de planilhas
 │   │   ├── LeitorCamera.js             # Classe LeitorCamera (1D + QR Code)
 │   │   └── GerenciadorModais.js        # Controle unificado de modais
 │   └── telas/                          # 1 classe controladora por tela

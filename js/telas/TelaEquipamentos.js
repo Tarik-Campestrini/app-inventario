@@ -5,6 +5,7 @@ import {
   seloStatusConferencia,
   seloStatusEquipamento,
 } from "../nucleo/utilitarios.js";
+import { AssistenteImportacao } from "../componentes/AssistenteImportacao.js";
 
 const TAMANHO_PAGINA = 50;
 
@@ -32,14 +33,22 @@ export class TelaEquipamentos {
     this._temporizadorFiltro = null;
     this.paginaAtual = 1;
     this.totalPaginas = 1;
+    this.assistenteImportacao = new AssistenteImportacao({
+      estado: this.estado,
+      planilhaServico: this.planilhaServico,
+      equipamentoServico: this.equipamentoServico,
+      aoConcluirImportacao: () => {
+        this.aoAtualizarGeral();
+        this.carregarLista(1);
+      },
+    });
     this._vincularEventos();
   }
 
   _vincularEventos() {
     obterElemento("btn-novo-equipamento").addEventListener("click", () => this.abrirModalCadastro());
     obterElemento("btn-abrir-planilhas").addEventListener("click", () => {
-      obterElemento("importacao-arquivo").value = "";
-      obterElemento("importacao-resultado").classList.add("oculto");
+      this.assistenteImportacao.resetar(true);
       this.modais.abrir("modal-planilhas");
     });
 
@@ -234,43 +243,6 @@ export class TelaEquipamentos {
         this.planilhaServico.baixarModeloExcel();
       } catch (err) {
         exibirAviso(err.message, "erro");
-      }
-    });
-
-    obterElemento("form-importar").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const input = obterElemento("importacao-arquivo");
-      if (!input.files || !input.files[0]) return;
-      const btn = obterElemento("btn-importar-enviar");
-      btn.disabled = true;
-      btn.textContent = "Preparando importação...";
-      try {
-        const res = await this.planilhaServico.importarPlanilha(
-          input.files[0],
-          obterElemento("importacao-atualizar").checked,
-          this.equipamentoServico,
-          this.estado.usuarioAtual.id,
-          (textoProgresso) => {
-            btn.textContent = textoProgresso;
-          }
-        );
-        const caixa = obterElemento("importacao-resultado");
-        caixa.classList.remove("oculto");
-        caixa.innerHTML = `
-          <div class="alerta alerta-info">
-            <strong>Importação concluída!</strong><br/>
-            Lidos: ${res.totalLido} • Criados: <strong>${res.criados}</strong> • Atualizados: <strong>${res.atualizados}</strong> • Ignorados: ${res.ignorados}
-            ${res.erros.length ? `<br/><span style="color:#b91c1c;">Avisos: ${escaparHtml(res.erros.join(" | "))}</span>` : ""}
-          </div>
-        `;
-        exibirAviso("Planilha importada com sucesso!", "sucesso");
-        this.aoAtualizarGeral();
-        this.carregarLista(1);
-      } catch (err) {
-        exibirAviso(err.message, "erro");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Importar Planilha";
       }
     });
   }

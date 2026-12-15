@@ -9,10 +9,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=6" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=6" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=6" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=6" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=7" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=7" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=7" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=7" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -496,9 +496,9 @@
     </div>
   </div>
 
-  <!-- MODAL: PLANILHAS (IMPORTAR / EXPORTAR) -->
+  <!-- MODAL: PLANILHAS (ASSISTENTE INTELIGENTE DE IMPORTAÇÃO / EXPORTAÇÃO) -->
   <div id="modal-planilhas" class="modal-fundo oculto">
-    <div class="modal-painel">
+    <div class="modal-painel modal-painel-largo">
       <div class="modal-cabecalho">
         <h3>Planilhas (Excel / CSV)</h3>
         <button class="modal-fechar" data-fechar-modal="modal-planilhas">&times;</button>
@@ -512,16 +512,117 @@
         </div>
       </div>
       <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
+
       <form id="form-importar">
         <div class="grupo-campo">
-          <label for="importacao-arquivo">Importar Planilha (.xlsx ou .csv)</label>
-          <input id="importacao-arquivo" type="file" accept=".xlsx,.xlsm,.csv" class="campo" required />
+          <label for="importacao-arquivo">Importar Planilha Bagunçada ou Padrão (.xlsx, .xls ou .csv)</label>
+          <input id="importacao-arquivo" type="file" accept=".xlsx,.xls,.xlsm,.csv" class="campo" required />
+          <p style="font-size: 0.8rem; color: #64748b; margin-top: 5px;">
+            O assistente detecta o cabeçalho, sugere as colunas e limpa os dados automaticamente antes de gravar.
+          </p>
         </div>
-        <div class="grupo-campo" style="display: flex; align-items: center; gap: 8px;">
-          <input id="importacao-atualizar" type="checkbox" checked style="width: 18px; height: 18px;" />
-          <label for="importacao-atualizar" style="margin: 0;">Atualizar equipamentos já cadastrados (mesmo patrimônio)</label>
+
+        <div id="bloco-assistente-importacao" class="oculto">
+          <div class="linha-formulario">
+            <div class="grupo-campo">
+              <label for="imp-aba">Aba da Planilha</label>
+              <select id="imp-aba" class="campo"></select>
+            </div>
+            <div class="grupo-campo">
+              <label for="imp-linha-cabecalho">Linha do Cabeçalho (detectada)</label>
+              <input id="imp-linha-cabecalho" type="number" min="1" max="50" value="1" class="campo" />
+            </div>
+          </div>
+
+          <div class="grupo-campo oculto" id="grupo-imp-todas-abas" style="display: flex; align-items: center; gap: 8px;">
+            <input id="imp-todas-abas" type="checkbox" style="width: 18px; height: 18px;" />
+            <label for="imp-todas-abas" style="margin: 0;">Importar todas as abas da planilha de uma vez</label>
+          </div>
+
+          <div class="caixa-secao-importacao">
+            <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 10px; color: #1e3a8a;">
+              Mapeamento das Colunas (ajuste se necessário)
+            </div>
+            <div class="grade-mapeamento">
+              <div class="grupo-campo">
+                <label for="map-patrimonio">Patrimônio *</label>
+                <select id="map-patrimonio" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-numeroSerie">Número de Série</label>
+                <select id="map-numeroSerie" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-tipo">Tipo</label>
+                <select id="map-tipo" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-marca">Marca</label>
+                <select id="map-marca" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-modelo">Modelo / Descrição</label>
+                <select id="map-modelo" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-localizacao">Localização / Setor</label>
+                <select id="map-localizacao" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-responsavel">Responsável</label>
+                <select id="map-responsavel" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-status">Status</label>
+                <select id="map-status" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-observacoes">Observações</label>
+                <select id="map-observacoes" class="campo campo-map"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="caixa-secao-importacao">
+            <div style="font-weight: 700; font-size: 0.9rem; margin-bottom: 8px; color: #1e3a8a;">
+              Limpeza Automática
+            </div>
+            <div class="lista-checks-importacao">
+              <label><input id="imp-extrair-tipo-marca" type="checkbox" checked /> Extrair Tipo e Marca automaticamente de descrições (ex.: "Notebook Dell Latitude")</label>
+              <label><input id="imp-padronizar-textos" type="checkbox" checked /> Padronizar espaços e maiúsculas/minúsculas em Setor e Responsável</label>
+              <label><input id="imp-extras-obs" type="checkbox" checked /> Guardar colunas não mapeadas em Observações (não perder informações)</label>
+              <label><input id="importacao-atualizar" type="checkbox" checked /> Atualizar equipamentos já cadastrados (mesmo patrimônio)</label>
+            </div>
+          </div>
+
+          <div id="imp-resumo-previa" class="alerta alerta-info"></div>
+
+          <div class="tabela-previa-container">
+            <table class="tabela-previa">
+              <thead>
+                <tr>
+                  <th>Patrimônio</th>
+                  <th>Nº Série</th>
+                  <th>Tipo</th>
+                  <th>Marca / Modelo</th>
+                  <th>Localização</th>
+                  <th>Resp.</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody id="imp-tabela-previa"></tbody>
+            </table>
+          </div>
+
+          <div style="display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap;">
+            <button type="submit" class="botao botao-primario" id="btn-importar-enviar" style="flex: 1;">
+              Confirmar Importação
+            </button>
+            <button type="button" class="botao botao-contorno" id="btn-baixar-limpa">
+              Baixar Planilha Limpa (.xlsx)
+            </button>
+          </div>
         </div>
-        <button type="submit" class="botao botao-primario botao-bloco" id="btn-importar-enviar">Importar Planilha</button>
       </form>
       <div id="importacao-resultado" class="oculto" style="margin-top: 12px;"></div>
     </div>
@@ -616,6 +717,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=6"></script>
+  <script type="module" src="./js/principal.js?v=7"></script>
 </body>
 </html>

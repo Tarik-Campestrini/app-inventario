@@ -145,7 +145,10 @@ export class TelaAdmin {
     });
 
     // Manutenção da Regional (Limpeza controlada)
-    obterElemento("manut-regional").addEventListener("change", () => this._atualizarTextoConfirmacaoManutencao());
+    obterElemento("manut-regional").addEventListener("change", () => {
+      obterElemento("manut-confirmacao").value = "";
+      this._atualizarTextoConfirmacaoManutencao();
+    });
 
     obterElemento("form-manutencao-limpeza").addEventListener("submit", async (e) => {
       e.preventDefault();

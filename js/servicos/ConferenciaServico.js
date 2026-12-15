@@ -17,7 +17,7 @@ export class ConferenciaServico {
           .order("patrimonio", { ascending: true })
           .order("id", { ascending: true });
         if (localFiltro && localFiltro.trim()) {
-          consulta = consulta.ilike("localizacao", localFiltro.trim());
+          consulta = consulta.ilike("localizacao", `%${localFiltro.trim()}%`);
         }
         return consulta;
       });
@@ -28,15 +28,16 @@ export class ConferenciaServico {
   }
 
   _calcularTotais(sessao, esperados, itens) {
-    const idsEsperados = new Set(esperados.map((e) => e.id));
+    const idsEsperados = new Set(esperados.map((e) => Number(e.id)));
     const maisRecentePorEq = new Map();
     for (const item of itens) {
-      if (!maisRecentePorEq.has(item.equipamentoId)) {
-        maisRecentePorEq.set(item.equipamentoId, item);
+      const eqId = Number(item.equipamentoId);
+      if (!maisRecentePorEq.has(eqId)) {
+        maisRecentePorEq.set(eqId, item);
       }
     }
     const conferidosUnicos = Array.from(maisRecentePorEq.values());
-    const conferidosEsperados = conferidosUnicos.filter((i) => idsEsperados.has(i.equipamentoId));
+    const conferidosEsperados = conferidosUnicos.filter((i) => idsEsperados.has(Number(i.equipamentoId)));
     sessao.totalEsperado = idsEsperados.size;
     sessao.totalConferido = conferidosUnicos.length;
     sessao.totalOk = conferidosUnicos.filter((i) => i.status === "ok").length;
@@ -107,7 +108,9 @@ export class ConferenciaServico {
       return (respSessoes.data || []).map((row) => {
         const sessao = SessaoConferencia.deRegistro(row);
         const esperados = sessao.localFiltro
-          ? todosAtivos.filter((e) => e.localizacao.toLowerCase() === sessao.localFiltro.toLowerCase())
+          ? todosAtivos.filter((e) =>
+              e.localizacao.toLowerCase().includes(sessao.localFiltro.trim().toLowerCase())
+            )
           : todosAtivos;
         const itensDaSessao = todosItens.filter((i) => i.sessaoId === sessao.id);
         this._calcularTotais(sessao, esperados, itensDaSessao);
@@ -169,7 +172,7 @@ export class ConferenciaServico {
       const itens = itensBrutos.map((i) => ItemConferencia.deRegistro(i));
       const { maisRecentePorEq, conferidosUnicos } = this._calcularTotais(sessao, esperados, itens);
 
-      const pendentes = esperados.filter((e) => !maisRecentePorEq.has(e.id));
+      const pendentes = esperados.filter((e) => !maisRecentePorEq.has(Number(e.id)));
       const divergentes = conferidosUnicos.filter((i) => i.status === "divergente");
 
       return { sessao, esperados, pendentes, conferidos: conferidosUnicos, divergentes };
@@ -184,12 +187,38 @@ export class ConferenciaServico {
     regionalId
   ) {
     const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
     const agora = new Date().toISOString();
 
+    // Se a conferência foi feita fora da aba Conferência (ex.: Ler / Verificar),
+    // vincula automaticamente à sessão aberta compatível da regional para atualizar o progresso.
+    let sessaoAlvoId = sessaoId ? Number(sessaoId) : null;
+    if (!sessaoAlvoId && regId) {
+      const { data: sessoesAbertas } = await sb
+        .from("sessoes_conferencia")
+        .select("id, local_filtro")
+        .eq("regional_id", regId)
+        .eq("status", "aberta")
+        .order("criado_em", { ascending: false })
+        .limit(10);
+
+      if (Array.isArray(sessoesAbertas) && sessoesAbertas.length > 0) {
+        const localAtual = String(localEncontrado || "").trim().toLowerCase();
+        const compativel =
+          sessoesAbertas.find((s) => {
+            const filtro = String(s.local_filtro || "").trim().toLowerCase();
+            return !filtro || (localAtual && localAtual.includes(filtro));
+          }) || null;
+        if (compativel) {
+          sessaoAlvoId = Number(compativel.id);
+        }
+      }
+    }
+
     const { error: erroItem } = await sb.from("itens_conferencia").insert({
-      regional_id: Number(regionalId),
-      sessao_id: sessaoId || null,
-      equipamento_id: equipamentoId,
+      regional_id: regId,
+      sessao_id: sessaoAlvoId,
+      equipamento_id: Number(equipamentoId),
       status,
       numero_serie_informado: String(numeroSerieInformado || "").trim(),
       local_encontrado: String(localEncontrado || "").trim(),
@@ -206,7 +235,7 @@ export class ConferenciaServico {
         ultima_conferencia_status: status,
         ultima_conferencia_por_id: usuarioId,
       })
-      .eq("id", equipamentoId);
+      .eq("id", Number(equipamentoId));
     if (erroEq) throw new Error(traduzirErroSupabase(erroEq));
   }
 

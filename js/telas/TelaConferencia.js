@@ -41,6 +41,9 @@ export class TelaConferencia {
           this.estado.obterRegionalAtivaId()
         );
         this.modais.fechar("modal-conferencia");
+        obterElemento("conf-nome").value = "";
+        obterElemento("conf-local").value = "";
+        obterElemento("conf-obs").value = "";
         exibirAviso("Sessão de conferência iniciada!", "sucesso");
         await this.abrirDetalhe(criada.id);
       } catch (err) {
@@ -61,19 +64,25 @@ export class TelaConferencia {
 
     obterElemento("btn-voltar-conferencias").addEventListener("click", () => {
       obterElemento("conferencia-item-ativo").innerHTML = "";
+      obterElemento("input-conferencia-manual").value = "";
       this.carregarSessoes();
     });
 
     obterElemento("btn-escanear-conferencia").addEventListener("click", () => {
       this.leitorCamera.abrir("Conferência — Ler Patrimônio", (codigo) => {
-        obterElemento("input-conferencia-manual").value = codigo;
+        obterElemento("input-conferencia-manual").value = "";
         this.consultarItemNaSessao(codigo);
       });
     });
 
     obterElemento("form-conferencia-manual").addEventListener("submit", (e) => {
       e.preventDefault();
-      this.consultarItemNaSessao(obterElemento("input-conferencia-manual").value);
+      const input = obterElemento("input-conferencia-manual");
+      const codigo = input.value.trim();
+      input.value = "";
+      if (codigo) {
+        this.consultarItemNaSessao(codigo);
+      }
     });
 
     obterElemento("sub-abas-conferencia").addEventListener("click", (e) => {
@@ -198,9 +207,9 @@ export class TelaConferencia {
             <span><strong>Escopo:</strong> ${escaparHtml(s.localFiltro || "Todos os locais")}</span>
             <span><strong>Criada:</strong> ${formatarDataHora(s.criadoEm)}</span>
           </div>
-          <div class="barra-progresso"><div class="barra-progresso-preenchimento" style="width:${s.percentualConcluido}%"></div></div>
+          <div class="barra-progresso"><div class="barra-progresso-preenchimento" style="width:${s.percentualLarguraBarra}%"></div></div>
           <div class="item-equipamento-meta">
-            <span><strong>${s.percentualConcluido}%</strong> (${s.totalConferido} conferidos / ${s.totalEsperado} esperados)</span>
+            <span><strong>${s.percentualFormatado}</strong> (${s.totalConferido} conferidos / ${s.totalEsperado} esperados)</span>
             <span style="color:#15803d;">OK: ${s.totalOk}</span>
             <span style="color:#b91c1c;">Divergentes: ${s.totalDivergente}</span>
             <span style="color:#b45309;">Pendentes: ${s.totalPendente}</span>
@@ -218,6 +227,7 @@ export class TelaConferencia {
     this.estado.sessaoConferenciaAtivaId = sessaoId;
     this.limiteVisivel = LOTE_EXIBICAO;
     obterElemento("filtro-itens-conferencia").value = "";
+    obterElemento("input-conferencia-manual").value = "";
     obterElemento("visao-lista-conferencias").classList.add("oculto");
     obterElemento("visao-detalhe-conferencia").classList.remove("oculto");
 
@@ -237,9 +247,9 @@ export class TelaConferencia {
         <p style="font-size: 0.86rem; color: #64748b; margin-top: 4px;">
           Local: <strong>${escaparHtml(s.localFiltro || "Todos os locais")}</strong> • Criada por ${escaparHtml(s.criadoPorNome || "—")} em ${formatarDataHora(s.criadoEm)}
         </p>
-        <div class="barra-progresso" style="margin-top: 10px;"><div class="barra-progresso-preenchimento" style="width:${s.percentualConcluido}%"></div></div>
+        <div class="barra-progresso" style="margin-top: 10px;"><div class="barra-progresso-preenchimento" style="width:${s.percentualLarguraBarra}%"></div></div>
         <div class="item-equipamento-meta">
-          <span><strong>${s.percentualConcluido}%</strong> concluído</span>
+          <span><strong>${s.percentualFormatado}</strong> concluído</span>
           <span>Esperados: <strong>${s.totalEsperado}</strong></span>
           <span style="color:#15803d;">OK: <strong>${s.totalOk}</strong></span>
           <span style="color:#b91c1c;">Divergentes: <strong>${s.totalDivergente}</strong></span>

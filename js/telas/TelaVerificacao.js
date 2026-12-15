@@ -32,14 +32,19 @@ export class TelaVerificacao {
   _vincularEventos() {
     obterElemento("btn-escanear-principal").addEventListener("click", () => {
       this.leitorCamera.abrir("Ler Código de Barras do Patrimônio", (codigo) => {
-        obterElemento("input-busca-manual").value = codigo;
+        obterElemento("input-busca-manual").value = "";
         this.consultarECarregarCartao(codigo, "resultado-verificacao", null);
       });
     });
 
     obterElemento("form-busca-manual").addEventListener("submit", (e) => {
       e.preventDefault();
-      this.consultarECarregarCartao(obterElemento("input-busca-manual").value, "resultado-verificacao", null);
+      const input = obterElemento("input-busca-manual");
+      const codigo = input.value.trim();
+      input.value = "";
+      if (codigo) {
+        this.consultarECarregarCartao(codigo, "resultado-verificacao", null);
+      }
     });
 
     obterElemento("btn-inicio-novo-eq").addEventListener("click", () => this.aoAbrirCadastro(null, ""));
@@ -72,13 +77,19 @@ export class TelaVerificacao {
           this.estado.obterRegionalAtivaId()
         );
         this.modais.fechar("modal-divergencia");
+        obterElemento("div-serie").value = "";
+        obterElemento("div-obs").value = "";
+        obterElemento("input-busca-manual").value = "";
+        obterElemento("input-conferencia-manual").value = "";
         exibirAviso("Divergência registrada com sucesso!", "alerta");
         if (sessaoId && this.aoAtualizarConferencia) {
           obterElemento("conferencia-item-ativo").innerHTML = "";
-          this.aoAtualizarConferencia(sessaoId);
+          await Promise.all([this.aoAtualizarConferencia(sessaoId), this.aoAtualizarGeral()]);
         } else {
-          this.consultarECarregarCartao(patrimonio, "resultado-verificacao", null);
-          this.aoAtualizarGeral();
+          await Promise.all([
+            this.consultarECarregarCartao(patrimonio, "resultado-verificacao", null),
+            this.aoAtualizarGeral(),
+          ]);
         }
       } catch (err) {
         exibirAviso(err.message, "erro");
@@ -361,7 +372,9 @@ export class TelaVerificacao {
       });
     });
 
-    obterElemento(`btn-ok-${sufixo}`).addEventListener("click", async () => {
+    const btnOk = obterElemento(`btn-ok-${sufixo}`);
+    btnOk.addEventListener("click", async () => {
+      btnOk.disabled = true;
       try {
         await this.conferenciaServico.registrarConferencia(
           {
@@ -373,15 +386,20 @@ export class TelaVerificacao {
           this.estado.usuarioAtual.id,
           this.estado.obterRegionalAtivaId()
         );
+        obterElemento("input-busca-manual").value = "";
+        obterElemento("input-conferencia-manual").value = "";
         exibirAviso(`Patrimônio ${eq.patrimonio} confirmado como OK!`, "sucesso");
         if (sessaoId && aoConferirSessao) {
           container.innerHTML = "";
-          aoConferirSessao(sessaoId);
+          await Promise.all([aoConferirSessao(sessaoId), this.aoAtualizarGeral()]);
         } else {
-          this.consultarECarregarCartao(eq.patrimonio, idContainer, null);
-          this.aoAtualizarGeral();
+          await Promise.all([
+            this.consultarECarregarCartao(eq.patrimonio, idContainer, null),
+            this.aoAtualizarGeral(),
+          ]);
         }
       } catch (err) {
+        btnOk.disabled = false;
         exibirAviso(err.message, "erro");
       }
     });

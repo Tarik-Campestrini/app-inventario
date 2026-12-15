@@ -61,7 +61,7 @@ export class AplicacaoInventario {
       modais: this.modais,
       aoVerificarPatrimonio: (patrimonio) => {
         this.trocarAba("verificacao");
-        obterElemento("input-busca-manual").value = patrimonio;
+        obterElemento("input-busca-manual").value = "";
         this.telaVerificacao.consultarECarregarCartao(patrimonio, "resultado-verificacao", null);
       },
       aoAtualizarGeral: () => this.telaVerificacao.carregarPainel(),

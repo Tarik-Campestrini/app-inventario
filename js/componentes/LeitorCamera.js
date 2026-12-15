@@ -203,6 +203,8 @@ export class LeitorCamera {
 
   fechar() {
     this.parar();
+    obterElemento("leitor-codigo-manual").value = "";
+    obterElemento("leitor-arquivo-foto").value = "";
     this.modais.fechar("modal-leitor");
   }
 

@@ -10,16 +10,37 @@ export class SessaoConferencia {
     this.criadoEm = dados.criado_em ?? dados.criadoEm ?? null;
     this.concluidaEm = dados.concluida_em ?? dados.concluidaEm ?? null;
 
-    this.totalEsperado = dados.totalEsperado ?? 0;
-    this.totalConferido = dados.totalConferido ?? 0;
-    this.totalOk = dados.totalOk ?? 0;
-    this.totalDivergente = dados.totalDivergente ?? 0;
-    this.totalPendente = dados.totalPendente ?? 0;
+    this.totalEsperado = Number(dados.totalEsperado ?? 0);
+    this.totalConferido = Number(dados.totalConferido ?? 0);
+    this.totalOk = Number(dados.totalOk ?? 0);
+    this.totalDivergente = Number(dados.totalDivergente ?? 0);
+    this.totalPendente = Number(dados.totalPendente ?? 0);
+  }
+
+  get percentualExato() {
+    if (this.totalEsperado <= 0) {
+      return this.totalConferido > 0 ? 100 : 0;
+    }
+    const concluidos = Math.max(this.totalEsperado - this.totalPendente, 0);
+    return Math.min(100, (concluidos / this.totalEsperado) * 100);
   }
 
   get percentualConcluido() {
-    if (this.totalEsperado <= 0) return 0;
-    return Math.min(100, Math.round(((this.totalEsperado - this.totalPendente) / this.totalEsperado) * 100));
+    return Number(this.percentualExato.toFixed(1));
+  }
+
+  get percentualLarguraBarra() {
+    const p = this.percentualExato;
+    if (p <= 0) return 0;
+    return Math.max(p, 2);
+  }
+
+  get percentualFormatado() {
+    const p = this.percentualExato;
+    if (p <= 0) return "0%";
+    if (p >= 100) return "100%";
+    if (p < 10) return `${p.toFixed(1).replace(".", ",")}%`;
+    return `${Math.round(p)}%`;
   }
 
   get estaAberta() {

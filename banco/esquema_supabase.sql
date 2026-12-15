@@ -671,7 +671,7 @@ begin
       from public.equipamentos e
       where e.regional_id = p_regional_id
         and e.status <> 'Baixado'
-        and (s.local_filtro = '' or lower(e.localizacao) = lower(s.local_filtro))
+        and (s.local_filtro = '' or e.localizacao ilike '%' || s.local_filtro || '%')
     ) as total_esperado,
     (
       select count(*) from ultimos_itens ui where ui.sessao_id = s.id
@@ -688,7 +688,7 @@ begin
         from public.equipamentos e
         where e.regional_id = p_regional_id
           and e.status <> 'Baixado'
-          and (s.local_filtro = '' or lower(e.localizacao) = lower(s.local_filtro))
+          and (s.local_filtro = '' or e.localizacao ilike '%' || s.local_filtro || '%')
           and not exists (
             select 1 from ultimos_itens ui
             where ui.sessao_id = s.id and ui.equipamento_id = e.id

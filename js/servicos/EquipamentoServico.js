@@ -1,4 +1,4 @@
-import { obterClienteSupabase } from "../nucleo/cliente_supabase.js";
+import { buscarTodasPaginas, obterClienteSupabase } from "../nucleo/cliente_supabase.js";
 import { traduzirErroSupabase } from "../nucleo/utilitarios.js";
 import { Equipamento } from "../modelos/Equipamento.js";
 import { Movimentacao } from "../modelos/Movimentacao.js";
@@ -9,13 +9,19 @@ const SELECT_EQUIPAMENTO = `
   conferido_por:usuarios!equipamentos_ultima_conferencia_por_id_fkey(nome_completo)
 `;
 
+function sanitizarTermoOr(texto) {
+  return String(texto || "")
+    .trim()
+    .replace(/[,()%*]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 export class EquipamentoServico {
   async obterResumoPainel() {
     const sb = obterClienteSupabase();
-    const [respEq, respMov] = await Promise.all([
-      sb
-        .from("equipamentos")
-        .select("id, tipo, localizacao, status, ultima_conferencia_status"),
+    const [respRpc, respMov] = await Promise.all([
+      sb.rpc("obter_resumo_painel"),
       sb
         .from("movimentacoes")
         .select(`
@@ -27,15 +33,31 @@ export class EquipamentoServico {
         .limit(8),
     ]);
 
-    if (respEq.error) throw new Error(traduzirErroSupabase(respEq.error));
     if (respMov.error) throw new Error(traduzirErroSupabase(respMov.error));
 
-    const itens = respEq.data || [];
+    // Usa agregação rápida no PostgreSQL (RPC); faz fallback paginado caso o SQL novo ainda não tenha sido rodado
+    if (!respRpc.error && respRpc.data) {
+      const r = respRpc.data;
+      return {
+        totais: {
+          equipamentos: Number(r.equipamentos || 0),
+          conferidosOk: Number(r.conferidos_ok || 0),
+          divergentes: Number(r.divergentes || 0),
+          semConferencia: Number(r.sem_conferencia || 0),
+        },
+        localizacoes: Array.isArray(r.localizacoes) ? r.localizacoes : [],
+        tipos: Array.isArray(r.tipos) ? r.tipos : [],
+        movimentacoesRecentes: (respMov.data || []).map((m) => Movimentacao.deRegistro(m)),
+      };
+    }
+
+    const itens = await buscarTodasPaginas(() =>
+      sb.from("equipamentos").select("id, tipo, localizacao, status, ultima_conferencia_status").order("id")
+    );
     const total = itens.length;
     const conferidosOk = itens.filter((i) => i.ultima_conferencia_status === "ok").length;
     const divergentes = itens.filter((i) => i.ultima_conferencia_status === "divergente").length;
     const semConferencia = Math.max(total - conferidosOk - divergentes, 0);
-
     const localizacoes = [...new Set(itens.map((i) => i.localizacao).filter(Boolean))].sort((a, b) =>
       a.localeCompare(b, "pt-BR")
     );
@@ -44,43 +66,80 @@ export class EquipamentoServico {
     );
 
     return {
-      totais: {
-        equipamentos: total,
-        conferidosOk,
-        divergentes,
-        semConferencia,
-      },
+      totais: { equipamentos: total, conferidosOk, divergentes, semConferencia },
       localizacoes,
       tipos,
       movimentacoesRecentes: (respMov.data || []).map((m) => Movimentacao.deRegistro(m)),
     };
   }
 
-  async listarEquipamentos(filtros = {}) {
+  async listarEquipamentosPaginado({
+    busca = "",
+    tipo = "",
+    localizacao = "",
+    status = "",
+    pagina = 1,
+    tamanhoPagina = 50,
+  } = {}) {
     const sb = obterClienteSupabase();
+    const pagAtual = Math.max(1, Number(pagina) || 1);
+    const inicio = (pagAtual - 1) * tamanhoPagina;
+    const fim = inicio + tamanhoPagina - 1;
+
     let consulta = sb
       .from("equipamentos")
-      .select(SELECT_EQUIPAMENTO)
-      .order("atualizado_em", { ascending: false });
+      .select(SELECT_EQUIPAMENTO, { count: "exact" })
+      .order("atualizado_em", { ascending: false })
+      .order("id", { ascending: false });
 
-    if (filtros.tipo) consulta = consulta.eq("tipo", filtros.tipo);
-    if (filtros.localizacao) consulta = consulta.eq("localizacao", filtros.localizacao);
-    if (filtros.status) consulta = consulta.eq("status", filtros.status);
+    if (tipo) consulta = consulta.eq("tipo", tipo);
+    if (localizacao) consulta = consulta.eq("localizacao", localizacao);
+    if (status) consulta = consulta.eq("status", status);
 
-    const { data, error } = await consulta;
-    if (error) throw new Error(traduzirErroSupabase(error));
-
-    let lista = (data || []).map((r) => Equipamento.deRegistro(r));
-    if (filtros.busca) {
-      const termo = filtros.busca.trim().toLowerCase();
-      lista = lista.filter((eq) =>
-        [eq.patrimonio, eq.numeroSerie, eq.tipo, eq.marca, eq.modelo, eq.localizacao, eq.responsavel]
-          .join(" ")
-          .toLowerCase()
-          .includes(termo)
+    const termo = sanitizarTermoOr(busca);
+    if (termo) {
+      const padrao = `%${termo}%`;
+      consulta = consulta.or(
+        [
+          `patrimonio.ilike.${padrao}`,
+          `numero_serie.ilike.${padrao}`,
+          `tipo.ilike.${padrao}`,
+          `marca.ilike.${padrao}`,
+          `modelo.ilike.${padrao}`,
+          `localizacao.ilike.${padrao}`,
+          `responsavel.ilike.${padrao}`,
+        ].join(",")
       );
     }
-    return lista;
+
+    const { data, count, error } = await consulta.range(inicio, fim);
+    if (error) throw new Error(traduzirErroSupabase(error));
+
+    const total = Number(count || 0);
+    const totalPaginas = Math.max(1, Math.ceil(total / tamanhoPagina));
+
+    return {
+      itens: (data || []).map((r) => Equipamento.deRegistro(r)),
+      total,
+      pagina: pagAtual,
+      tamanhoPagina,
+      totalPaginas,
+    };
+  }
+
+  /**
+   * Busca TODOS os equipamentos em lotes de 1.000 (para exportação completa e importação sem cortes).
+   */
+  async listarTodosEquipamentos() {
+    const sb = obterClienteSupabase();
+    try {
+      const dados = await buscarTodasPaginas(() =>
+        sb.from("equipamentos").select(SELECT_EQUIPAMENTO).order("patrimonio", { ascending: true }).order("id")
+      );
+      return dados.map((r) => Equipamento.deRegistro(r));
+    } catch (error) {
+      throw new Error(traduzirErroSupabase(error));
+    }
   }
 
   async consultarPorCodigo(codigo) {
@@ -88,7 +147,6 @@ export class EquipamentoServico {
     if (!limpo) return { encontrado: false, codigo: "", equipamento: null, movimentacoes: [], conferencias: [] };
 
     const sb = obterClienteSupabase();
-    // 1. Busca exata (case-insensitive) por patrimônio
     let { data, error } = await sb
       .from("equipamentos")
       .select(SELECT_EQUIPAMENTO)
@@ -99,7 +157,6 @@ export class EquipamentoServico {
     if (error) throw new Error(traduzirErroSupabase(error));
     let encontradoPor = "patrimonio";
 
-    // 2. Fallback: busca por número de série
     if (!data) {
       const respSerie = await sb
         .from("equipamentos")
@@ -157,6 +214,27 @@ export class EquipamentoServico {
 
     if (error) throw new Error(traduzirErroSupabase(error));
     return Equipamento.deRegistro(data);
+  }
+
+  async inserirEmLote(registrosBanco) {
+    if (!registrosBanco.length) return [];
+    const sb = obterClienteSupabase();
+    const { data, error } = await sb.from("equipamentos").insert(registrosBanco).select("id, patrimonio");
+    if (error) throw new Error(traduzirErroSupabase(error));
+    return data || [];
+  }
+
+  async registrarMovimentacoesEmLote(movimentacoesBanco) {
+    if (!movimentacoesBanco.length) return;
+    const sb = obterClienteSupabase();
+    const { error } = await sb.from("movimentacoes").insert(movimentacoesBanco);
+    if (error) throw new Error(traduzirErroSupabase(error));
+  }
+
+  async atualizarCamposSemHistorico(id, camposBanco) {
+    const sb = obterClienteSupabase();
+    const { error } = await sb.from("equipamentos").update(camposBanco).eq("id", id);
+    if (error) throw new Error(traduzirErroSupabase(error));
   }
 
   async atualizarEquipamento(id, dados, motivoMovimentacao, usuarioId) {

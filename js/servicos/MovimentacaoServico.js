@@ -1,26 +1,44 @@
-import { obterClienteSupabase } from "../nucleo/cliente_supabase.js";
+import { buscarTodasPaginas, obterClienteSupabase } from "../nucleo/cliente_supabase.js";
 import { traduzirErroSupabase } from "../nucleo/utilitarios.js";
 import { Movimentacao } from "../modelos/Movimentacao.js";
 
+const SELECT_MOV = `
+  *,
+  equipamento:equipamentos(patrimonio, tipo, marca, modelo),
+  usuario:usuarios(nome_completo)
+`;
+
 export class MovimentacaoServico {
-  async listarMovimentacoes(busca = "", limite = 200) {
+  async listarMovimentacoesPaginado({ busca = "", limite = 60 } = {}) {
     const sb = obterClienteSupabase();
+    const termo = String(busca || "").trim().toLowerCase();
+
+    if (!termo) {
+      const { data, count, error } = await sb
+        .from("movimentacoes")
+        .select(SELECT_MOV, { count: "exact" })
+        .order("criado_em", { ascending: false })
+        .order("id", { ascending: false })
+        .range(0, limite - 1);
+      if (error) throw new Error(traduzirErroSupabase(error));
+      return {
+        itens: (data || []).map((r) => Movimentacao.deRegistro(r)),
+        total: Number(count || 0),
+      };
+    }
+
+    // Com busca textual: traz até 1.000 mais recentes para filtrar também por patrimônio/equipamento relacionado
     const { data, error } = await sb
       .from("movimentacoes")
-      .select(`
-        *,
-        equipamento:equipamentos(patrimonio, tipo, marca, modelo),
-        usuario:usuarios(nome_completo)
-      `)
+      .select(SELECT_MOV)
       .order("criado_em", { ascending: false })
-      .limit(limite);
-
+      .order("id", { ascending: false })
+      .limit(1000);
     if (error) throw new Error(traduzirErroSupabase(error));
 
-    let lista = (data || []).map((r) => Movimentacao.deRegistro(r));
-    if (busca && busca.trim()) {
-      const termo = busca.trim().toLowerCase();
-      lista = lista.filter((m) =>
+    const filtrados = (data || [])
+      .map((r) => Movimentacao.deRegistro(r))
+      .filter((m) =>
         [
           m.patrimonio,
           m.equipamentoResumo,
@@ -35,7 +53,26 @@ export class MovimentacaoServico {
           .toLowerCase()
           .includes(termo)
       );
+
+    return {
+      itens: filtrados.slice(0, limite),
+      total: filtrados.length,
+    };
+  }
+
+  async listarTodasMovimentacoes() {
+    const sb = obterClienteSupabase();
+    try {
+      const dados = await buscarTodasPaginas(() =>
+        sb
+          .from("movimentacoes")
+          .select(SELECT_MOV)
+          .order("criado_em", { ascending: false })
+          .order("id", { ascending: false })
+      );
+      return dados.map((r) => Movimentacao.deRegistro(r));
+    } catch (error) {
+      throw new Error(traduzirErroSupabase(error));
     }
-    return lista;
   }
 }

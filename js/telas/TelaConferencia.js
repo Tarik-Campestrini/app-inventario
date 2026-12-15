@@ -6,6 +6,8 @@ import {
   seloStatusConferencia,
 } from "../nucleo/utilitarios.js";
 
+const LOTE_EXIBICAO = 50;
+
 export class TelaConferencia {
   constructor({ estado, conferenciaServico, planilhaServico, leitorCamera, modais, telaVerificacao }) {
     this.estado = estado;
@@ -14,6 +16,7 @@ export class TelaConferencia {
     this.leitorCamera = leitorCamera;
     this.modais = modais;
     this.telaVerificacao = telaVerificacao;
+    this.limiteVisivel = LOTE_EXIBICAO;
     this._vincularEventos();
   }
 
@@ -70,8 +73,19 @@ export class TelaConferencia {
       const btn = e.target.closest("button[data-subaba]");
       if (btn) {
         this.estado.subAbaConferencia = btn.dataset.subaba;
+        this.limiteVisivel = LOTE_EXIBICAO;
         this._renderizarSubAba();
       }
+    });
+
+    obterElemento("filtro-itens-conferencia").addEventListener("input", () => {
+      this.limiteVisivel = LOTE_EXIBICAO;
+      this._renderizarSubAba();
+    });
+
+    obterElemento("btn-carregar-mais-conferencia").addEventListener("click", () => {
+      this.limiteVisivel += LOTE_EXIBICAO;
+      this._renderizarSubAba();
     });
 
     obterElemento("lista-itens-conferencia").addEventListener("click", (e) => {
@@ -157,6 +171,8 @@ export class TelaConferencia {
 
   async abrirDetalhe(sessaoId) {
     this.estado.sessaoConferenciaAtivaId = sessaoId;
+    this.limiteVisivel = LOTE_EXIBICAO;
+    obterElemento("filtro-itens-conferencia").value = "";
     obterElemento("visao-lista-conferencias").classList.add("oculto");
     obterElemento("visao-detalhe-conferencia").classList.remove("oculto");
 
@@ -201,6 +217,8 @@ export class TelaConferencia {
     const detalhe = this.estado.detalheConferenciaAtiva;
     if (!detalhe) return;
     const sub = this.estado.subAbaConferencia;
+    const termo = obterElemento("filtro-itens-conferencia").value.trim().toLowerCase();
+    const btnMais = obterElemento("btn-carregar-mais-conferencia");
 
     document.querySelectorAll("#sub-abas-conferencia button").forEach((b) => {
       b.classList.toggle("ativo", b.dataset.subaba === sub);
@@ -210,11 +228,31 @@ export class TelaConferencia {
     const aberta = detalhe.sessao.estaAberta;
 
     if (sub === "pendentes") {
-      if (detalhe.pendentes.length === 0) {
-        lista.innerHTML = `<div class="estado-vazio">Todos os equipamentos esperados já foram conferidos!</div>`;
+      const filtrados = termo
+        ? detalhe.pendentes.filter((eq) =>
+            [eq.patrimonio, eq.numeroSerie, eq.resumo, eq.localizacao, eq.responsavel]
+              .join(" ")
+              .toLowerCase()
+              .includes(termo)
+          )
+        : detalhe.pendentes;
+
+      if (filtrados.length === 0) {
+        btnMais.classList.add("oculto");
+        lista.innerHTML = `<div class="estado-vazio">${
+          termo ? "Nenhum item pendente encontrado para essa busca." : "Todos os equipamentos esperados já foram conferidos!"
+        }</div>`;
         return;
       }
-      lista.innerHTML = detalhe.pendentes
+
+      const fatia = filtrados.slice(0, this.limiteVisivel);
+      const restantes = filtrados.length - fatia.length;
+      btnMais.classList.toggle("oculto", restantes <= 0);
+      if (restantes > 0) {
+        btnMais.textContent = `Carregar mais (${restantes} restante${restantes > 1 ? "s" : ""})`;
+      }
+
+      lista.innerHTML = fatia
         .map(
           (eq) => `
         <div class="item-equipamento">
@@ -238,12 +276,38 @@ export class TelaConferencia {
       return;
     }
 
-    const itens = sub === "conferidos" ? detalhe.conferidos : detalhe.divergentes;
-    if (itens.length === 0) {
+    const origem = sub === "conferidos" ? detalhe.conferidos : detalhe.divergentes;
+    const filtrados = termo
+      ? origem.filter((it) =>
+          [
+            it.patrimonio,
+            it.numeroSerieCadastrado,
+            it.numeroSerieInformado,
+            it.equipamentoResumo,
+            it.localCadastrado,
+            it.localEncontrado,
+            it.observacao,
+          ]
+            .join(" ")
+            .toLowerCase()
+            .includes(termo)
+        )
+      : origem;
+
+    if (filtrados.length === 0) {
+      btnMais.classList.add("oculto");
       lista.innerHTML = `<div class="estado-vazio">Nenhum item nesta lista.</div>`;
       return;
     }
-    lista.innerHTML = itens
+
+    const fatia = filtrados.slice(0, this.limiteVisivel);
+    const restantes = filtrados.length - fatia.length;
+    btnMais.classList.toggle("oculto", restantes <= 0);
+    if (restantes > 0) {
+      btnMais.textContent = `Carregar mais (${restantes} restante${restantes > 1 ? "s" : ""})`;
+    }
+
+    lista.innerHTML = fatia
       .map(
         (it) => `
       <div class="item-historico ${it.status}">

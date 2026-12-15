@@ -1,25 +1,51 @@
 import { escaparHtml, exibirAviso, formatarDataHora, obterElemento } from "../nucleo/utilitarios.js";
 
+const LOTE_MOV = 60;
+
 export class TelaMovimentacoes {
   constructor({ movimentacaoServico }) {
     this.movimentacaoServico = movimentacaoServico;
     this._temporizador = null;
+    this.limiteAtual = LOTE_MOV;
+
     obterElemento("busca-movimentacoes").addEventListener("input", () => {
       clearTimeout(this._temporizador);
-      this._temporizador = setTimeout(() => this.carregar(), 220);
+      this._temporizador = setTimeout(() => {
+        this.limiteAtual = LOTE_MOV;
+        this.carregar();
+      }, 240);
+    });
+
+    obterElemento("btn-carregar-mais-movimentacoes").addEventListener("click", () => {
+      this.limiteAtual += LOTE_MOV;
+      this.carregar();
     });
   }
 
   async carregar() {
     try {
       const busca = obterElemento("busca-movimentacoes").value;
-      const linhas = await this.movimentacaoServico.listarMovimentacoes(busca, 200);
+      const { itens, total } = await this.movimentacaoServico.listarMovimentacoesPaginado({
+        busca,
+        limite: this.limiteAtual,
+      });
+
       const container = obterElemento("lista-movimentacoes");
-      if (linhas.length === 0) {
+      const btnMais = obterElemento("btn-carregar-mais-movimentacoes");
+
+      if (itens.length === 0) {
+        btnMais.classList.add("oculto");
         container.innerHTML = `<div class="estado-vazio">Nenhuma movimentação encontrada.</div>`;
         return;
       }
-      container.innerHTML = linhas
+
+      const restantes = total - itens.length;
+      btnMais.classList.toggle("oculto", restantes <= 0);
+      if (restantes > 0) {
+        btnMais.textContent = `Carregar mais (${restantes} restante${restantes > 1 ? "s" : ""})`;
+      }
+
+      container.innerHTML = itens
         .map(
           (m) => `
         <div class="item-historico">

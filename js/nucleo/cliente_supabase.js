@@ -55,3 +55,21 @@ export function reiniciarClienteSupabase() {
   clientePrincipal = null;
   assinaturaAtual = "";
 }
+
+/**
+ * Busca automaticamente todas as páginas de uma consulta Supabase (de 1.000 em 1.000),
+ * evitando o corte padrão de 1.000 linhas em exportações, conferências e importações.
+ */
+export async function buscarTodasPaginas(criarConsulta, tamanhoLote = 1000) {
+  const todos = [];
+  let inicio = 0;
+  while (true) {
+    const { data, error } = await criarConsulta().range(inicio, inicio + tamanhoLote - 1);
+    if (error) throw error;
+    const lote = data || [];
+    todos.push(...lote);
+    if (lote.length < tamanhoLote) break;
+    inicio += tamanhoLote;
+  }
+  return todos;
+}

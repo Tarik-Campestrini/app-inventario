@@ -9,10 +9,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=3" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=3" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=3" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=3" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=6" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=6" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=6" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=6" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -176,6 +176,11 @@
 
           <div id="contagem-equipamentos" style="font-size: 0.84rem; color: #64748b; margin-bottom: 10px;"></div>
           <div id="lista-equipamentos" class="lista-pilha"></div>
+          <div id="paginacao-equipamentos" class="barra-paginacao oculto">
+            <button type="button" class="botao botao-contorno botao-pequeno" id="btn-pag-anterior">← Anterior</button>
+            <span id="info-paginacao" style="font-size: 0.86rem; font-weight: 600; color: #475569;">Página 1 de 1</span>
+            <button type="button" class="botao botao-contorno botao-pequeno" id="btn-pag-proxima">Próxima →</button>
+          </div>
         </div>
       </section>
 
@@ -222,7 +227,13 @@
               <button data-subaba="conferidos">Conferidos (<span id="cont-conf-ok">0</span>)</button>
               <button data-subaba="divergentes">Divergentes (<span id="cont-conf-div">0</span>)</button>
             </div>
+            <div class="grupo-campo">
+              <input id="filtro-itens-conferencia" class="campo" type="search" placeholder="Filtrar lista por patrimônio, nº de série, modelo ou local..." />
+            </div>
             <div id="lista-itens-conferencia" class="lista-pilha"></div>
+            <button type="button" class="botao botao-contorno botao-bloco oculto" id="btn-carregar-mais-conferencia" style="margin-top: 12px;">
+              Carregar mais itens
+            </button>
           </div>
         </div>
       </section>
@@ -237,6 +248,9 @@
             <input id="busca-movimentacoes" class="campo" type="search" placeholder="Filtrar por patrimônio, local anterior/novo, responsável ou motivo..." />
           </div>
           <div id="lista-movimentacoes"></div>
+          <button type="button" class="botao botao-contorno botao-bloco oculto" id="btn-carregar-mais-movimentacoes" style="margin-top: 12px;">
+            Carregar mais movimentações
+          </button>
         </div>
       </section>
 
@@ -602,6 +616,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=3"></script>
+  <script type="module" src="./js/principal.js?v=6"></script>
 </body>
 </html>

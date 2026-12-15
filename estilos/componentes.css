@@ -337,6 +337,16 @@
   flex-wrap: wrap;
 }
 
+.barra-paginacao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--cor-borda);
+}
+
 .lista-pilha {
   display: flex;
   flex-direction: column;

@@ -291,3 +291,130 @@ create policy "itens_conferencia_edicao"
   to authenticated
   using (public.usuario_esta_ativo())
   with check (public.usuario_esta_ativo());
+
+-- 4. FUNÇÕES RPC DE ALTA PERFORMANCE (SUPORTE A BASES COM 2.000+ EQUIPAMENTOS)
+-- ----------------------------------------------------------------------------
+
+-- Retorna totais do painel e listas distintas de locais/tipos em 1 consulta SQL
+create or replace function public.obter_resumo_painel()
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  resultado jsonb;
+begin
+  if not public.usuario_esta_ativo() then
+    raise exception 'Acesso não autorizado';
+  end if;
+
+  select jsonb_build_object(
+    'equipamentos', count(*),
+    'conferidos_ok', count(*) filter (where ultima_conferencia_status = 'ok'),
+    'divergentes', count(*) filter (where ultima_conferencia_status = 'divergente'),
+    'sem_conferencia', count(*) filter (where ultima_conferencia_status is null),
+    'localizacoes', coalesce(
+      (select jsonb_agg(loc order by loc) from (
+        select distinct localizacao as loc from public.equipamentos where localizacao <> ''
+      ) l),
+      '[]'::jsonb
+    ),
+    'tipos', coalesce(
+      (select jsonb_agg(tp order by tp) from (
+        select distinct tipo as tp from public.equipamentos where tipo <> ''
+      ) t),
+      '[]'::jsonb
+    )
+  )
+  into resultado
+  from public.equipamentos;
+
+  return resultado;
+end;
+$$;
+
+grant execute on function public.obter_resumo_painel() to authenticated;
+
+-- Retorna todas as sessões de conferência já com os totais agregados no PostgreSQL
+create or replace function public.resumo_sessoes_conferencia()
+returns table (
+  id bigint,
+  nome text,
+  local_filtro text,
+  status text,
+  observacoes text,
+  criado_por_id uuid,
+  criado_por_nome text,
+  criado_em timestamptz,
+  concluida_em timestamptz,
+  total_esperado bigint,
+  total_conferido bigint,
+  total_ok bigint,
+  total_divergente bigint,
+  total_pendente bigint
+)
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if not public.usuario_esta_ativo() then
+    raise exception 'Acesso não autorizado';
+  end if;
+
+  return query
+  with ultimos_itens as (
+    select distinct on (ic.sessao_id, ic.equipamento_id)
+      ic.sessao_id,
+      ic.equipamento_id,
+      ic.status
+    from public.itens_conferencia ic
+    where ic.sessao_id is not null
+    order by ic.sessao_id, ic.equipamento_id, ic.conferido_em desc
+  )
+  select
+    s.id,
+    s.nome,
+    s.local_filtro,
+    s.status,
+    s.observacoes,
+    s.criado_por_id,
+    coalesce(u.nome_completo, '') as criado_por_nome,
+    s.criado_em,
+    s.concluida_em,
+    (
+      select count(*)
+      from public.equipamentos e
+      where e.status <> 'Baixado'
+        and (s.local_filtro = '' or lower(e.localizacao) = lower(s.local_filtro))
+    ) as total_esperado,
+    (
+      select count(*) from ultimos_itens ui where ui.sessao_id = s.id
+    ) as total_conferido,
+    (
+      select count(*) from ultimos_itens ui where ui.sessao_id = s.id and ui.status = 'ok'
+    ) as total_ok,
+    (
+      select count(*) from ultimos_itens ui where ui.sessao_id = s.id and ui.status = 'divergente'
+    ) as total_divergente,
+    greatest(
+      (
+        select count(*)
+        from public.equipamentos e
+        where e.status <> 'Baixado'
+          and (s.local_filtro = '' or lower(e.localizacao) = lower(s.local_filtro))
+          and not exists (
+            select 1 from ultimos_itens ui
+            where ui.sessao_id = s.id and ui.equipamento_id = e.id
+          )
+      ),
+      0
+    ) as total_pendente
+  from public.sessoes_conferencia s
+  left join public.usuarios u on u.id = s.criado_por_id
+  order by s.criado_em desc;
+end;
+$$;
+
+grant execute on function public.resumo_sessoes_conferencia() to authenticated;

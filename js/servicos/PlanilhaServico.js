@@ -1,4 +1,5 @@
 import { formatarDataHora } from "../nucleo/utilitarios.js";
+import { Equipamento } from "../modelos/Equipamento.js";
 
 const APELIDOS_COLUNAS = {
   patrimonio: "patrimonio",
@@ -36,6 +37,8 @@ const APELIDOS_COLUNAS = {
   obs: "observacoes",
   notas: "observacoes",
 };
+
+const STATUS_VALIDOS = new Set(["Ativo", "Em manutenção", "Em estoque", "Baixado"]);
 
 function normalizarCabecalho(texto) {
   return String(texto || "")
@@ -233,18 +236,27 @@ export class PlanilhaServico {
     XLSX.writeFile(pasta, `conferencia_${detalhe.sessao.id}_${sufixoDataArquivo()}.xlsx`);
   }
 
-  async importarPlanilha(arquivo, atualizarExistentes, equipamentoServico, usuarioId) {
+  /**
+   * Importação otimizada em lotes (suporta facilmente 2.000+ linhas em poucos segundos).
+   */
+  async importarPlanilha(arquivo, atualizarExistentes, equipamentoServico, usuarioId, aoProgresso = null) {
     const XLSX = obterXlsx();
+    const informar = (msg) => {
+      if (typeof aoProgresso === "function") aoProgresso(msg);
+    };
+
+    informar("Lendo arquivo...");
     const buffer = await arquivo.arrayBuffer();
     const pasta = XLSX.read(buffer, { type: "array" });
     const primeiraAba = pasta.Sheets[pasta.SheetNames[0]];
     const linhasBrutas = XLSX.utils.sheet_to_json(primeiraAba, { defval: "" });
 
-    const existentes = await equipamentoServico.listarEquipamentos();
+    informar("Carregando base existente...");
+    const existentes = await equipamentoServico.listarTodosEquipamentos();
     const mapaExistentes = new Map(existentes.map((e) => [e.patrimonio.toLowerCase(), e]));
 
-    let criados = 0;
-    let atualizados = 0;
+    const novosPorChave = new Map();
+    const filaAtualizacoes = [];
     let ignorados = 0;
     const erros = [];
 
@@ -265,56 +277,108 @@ export class PlanilhaServico {
         continue;
       }
 
+      if (registro.status && !STATUS_VALIDOS.has(registro.status)) {
+        registro.status = "Ativo";
+      }
+
       const chavePat = registro.patrimonio.toLowerCase();
       const atual = mapaExistentes.get(chavePat);
 
-      try {
-        if (atual) {
-          if (!atualizarExistentes) {
-            ignorados += 1;
-            continue;
-          }
-          const dadosAtualizar = {};
-          for (const campo of [
-            "numeroSerie",
-            "tipo",
-            "marca",
-            "modelo",
-            "localizacao",
-            "responsavel",
-            "status",
-            "observacoes",
-          ]) {
-            if (registro[campo]) dadosAtualizar[campo] = registro[campo];
-          }
-          await equipamentoServico.atualizarEquipamento(
-            atual.id,
-            dadosAtualizar,
-            `Atualizado via importação (${arquivo.name})`,
-            usuarioId
-          );
-          atualizados += 1;
-        } else {
-          const criado = await equipamentoServico.criarEquipamento(
-            {
-              patrimonio: registro.patrimonio,
-              numeroSerie: registro.numeroSerie || "",
-              tipo: registro.tipo || "Outro",
-              marca: registro.marca || "",
-              modelo: registro.modelo || "",
-              localizacao: registro.localizacao || "",
-              responsavel: registro.responsavel || "",
-              status: registro.status || "Ativo",
-              observacoes: registro.observacoes || "",
-            },
-            usuarioId
-          );
-          mapaExistentes.set(chavePat, criado);
-          criados += 1;
+      if (atual) {
+        if (!atualizarExistentes) {
+          ignorados += 1;
+          continue;
         }
-      } catch (err) {
-        erros.push(`Linha ${linhaNum} (${registro.patrimonio}): ${err.message}`);
+        filaAtualizacoes.push({ atual, registro, linhaNum });
+      } else {
+        const modelo = new Equipamento({
+          patrimonio: registro.patrimonio,
+          numeroSerie: registro.numeroSerie || "",
+          tipo: registro.tipo || "Outro",
+          marca: registro.marca || "",
+          modelo: registro.modelo || "",
+          localizacao: registro.localizacao || "",
+          responsavel: registro.responsavel || "",
+          status: registro.status || "Ativo",
+          observacoes: registro.observacoes || "",
+        });
+        // Se houver patrimônio repetido na própria planilha, prevalece a última linha
+        novosPorChave.set(chavePat, { ...modelo.paraBanco(), criado_por_id: usuarioId });
       }
+    }
+
+    // 1. Inserir novos equipamentos em lotes de 200
+    const listaNovos = Array.from(novosPorChave.values());
+    let criados = 0;
+    const TAMANHO_LOTE = 200;
+
+    for (let i = 0; i < listaNovos.length; i += TAMANHO_LOTE) {
+      const lote = listaNovos.slice(i, i + TAMANHO_LOTE);
+      informar(`Inserindo novos (${Math.min(i + lote.length, listaNovos.length)}/${listaNovos.length})...`);
+      try {
+        await equipamentoServico.inserirEmLote(lote);
+        criados += lote.length;
+      } catch {
+        // Fallback linha a linha somente para o lote que falhou
+        for (const item of lote) {
+          try {
+            await equipamentoServico.inserirEmLote([item]);
+            criados += 1;
+          } catch (errItem) {
+            erros.push(`Patrimônio ${item.patrimonio}: ${errItem.message}`);
+          }
+        }
+      }
+    }
+
+    // 2. Atualizar existentes em pacotes paralelos de 20 e agrupar movimentações em lote
+    let atualizados = 0;
+    const movimentacoesParaGravar = [];
+    const CONCORRENCIA = 20;
+
+    for (let i = 0; i < filaAtualizacoes.length; i += CONCORRENCIA) {
+      const grupo = filaAtualizacoes.slice(i, i + CONCORRENCIA);
+      informar(`Atualizando (${Math.min(i + grupo.length, filaAtualizacoes.length)}/${filaAtualizacoes.length})...`);
+
+      await Promise.all(
+        grupo.map(async ({ atual, registro, linhaNum }) => {
+          const novoModelo = new Equipamento({
+            patrimonio: atual.patrimonio,
+            numeroSerie: registro.numeroSerie || atual.numeroSerie,
+            tipo: registro.tipo || atual.tipo,
+            marca: registro.marca || atual.marca,
+            modelo: registro.modelo || atual.modelo,
+            localizacao: registro.localizacao || atual.localizacao,
+            responsavel: registro.responsavel || atual.responsavel,
+            status: registro.status || atual.status,
+            observacoes: registro.observacoes || atual.observacoes,
+          });
+          try {
+            await equipamentoServico.atualizarCamposSemHistorico(atual.id, novoModelo.paraBanco());
+            atualizados += 1;
+            if (novoModelo.localizacao !== atual.localizacao || novoModelo.responsavel !== atual.responsavel) {
+              movimentacoesParaGravar.push({
+                equipamento_id: atual.id,
+                local_anterior: atual.localizacao || "",
+                local_novo: novoModelo.localizacao,
+                responsavel_anterior: atual.responsavel || "",
+                responsavel_novo: novoModelo.responsavel,
+                motivo: `Atualizado via importação (${arquivo.name})`,
+                usuario_id: usuarioId,
+              });
+            }
+          } catch (errUpd) {
+            erros.push(`Linha ${linhaNum} (${atual.patrimonio}): ${errUpd.message}`);
+          }
+        })
+      );
+    }
+
+    // 3. Gravar movimentações geradas em lotes de 200
+    for (let i = 0; i < movimentacoesParaGravar.length; i += TAMANHO_LOTE) {
+      const loteMov = movimentacoesParaGravar.slice(i, i + TAMANHO_LOTE);
+      informar(`Registrando movimentações (${Math.min(i + loteMov.length, movimentacoesParaGravar.length)}/${movimentacoesParaGravar.length})...`);
+      await equipamentoServico.registrarMovimentacoesEmLote(loteMov);
     }
 
     return {

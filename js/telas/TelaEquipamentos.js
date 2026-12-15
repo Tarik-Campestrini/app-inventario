@@ -6,6 +6,8 @@ import {
   seloStatusEquipamento,
 } from "../nucleo/utilitarios.js";
 
+const TAMANHO_PAGINA = 50;
+
 export class TelaEquipamentos {
   constructor({
     estado,
@@ -28,6 +30,8 @@ export class TelaEquipamentos {
     this.aoAtualizarGeral = aoAtualizarGeral;
     this.aoAtualizarConferenciaAtiva = aoAtualizarConferenciaAtiva;
     this._temporizadorFiltro = null;
+    this.paginaAtual = 1;
+    this.totalPaginas = 1;
     this._vincularEventos();
   }
 
@@ -39,13 +43,27 @@ export class TelaEquipamentos {
       this.modais.abrir("modal-planilhas");
     });
 
-    // Filtros
+    // Filtros (sempre voltam para a página 1)
     obterElemento("filtro-busca").addEventListener("input", () => {
       clearTimeout(this._temporizadorFiltro);
-      this._temporizadorFiltro = setTimeout(() => this.carregarLista(), 220);
+      this._temporizadorFiltro = setTimeout(() => this.carregarLista(1), 260);
     });
     ["filtro-tipo", "filtro-local", "filtro-status"].forEach((id) => {
-      obterElemento(id).addEventListener("change", () => this.carregarLista());
+      obterElemento(id).addEventListener("change", () => this.carregarLista(1));
+    });
+
+    // Paginação
+    obterElemento("btn-pag-anterior").addEventListener("click", () => {
+      if (this.paginaAtual > 1) {
+        this.carregarLista(this.paginaAtual - 1);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+    obterElemento("btn-pag-proxima").addEventListener("click", () => {
+      if (this.paginaAtual < this.totalPaginas) {
+        this.carregarLista(this.paginaAtual + 1);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
     });
 
     // Cliques na lista
@@ -124,7 +142,7 @@ export class TelaEquipamentos {
         this.modais.fechar("modal-equipamento");
         exibirAviso(idTexto ? "Equipamento atualizado!" : "Equipamento cadastrado com sucesso!", "sucesso");
         this.aoAtualizarGeral();
-        if (this.estado.abaAtual === "equipamentos") this.carregarLista();
+        if (this.estado.abaAtual === "equipamentos") this.carregarLista(this.paginaAtual);
         if (this.estado.abaAtual === "verificacao") this.aoVerificarPatrimonio(salvo.patrimonio);
         if (this.estado.abaAtual === "conferencia" && this.estado.sessaoConferenciaAtivaId) {
           this.aoAtualizarConferenciaAtiva(salvo.patrimonio);
@@ -144,7 +162,7 @@ export class TelaEquipamentos {
         exibirAviso("Equipamento excluído.", "sucesso");
         obterElemento("resultado-verificacao").innerHTML = "";
         this.aoAtualizarGeral();
-        if (this.estado.abaAtual === "equipamentos") this.carregarLista();
+        if (this.estado.abaAtual === "equipamentos") this.carregarLista(this.paginaAtual);
       } catch (err) {
         exibirAviso(err.message, "erro");
       }
@@ -165,7 +183,7 @@ export class TelaEquipamentos {
         this.modais.fechar("modal-mover");
         exibirAviso("Movimentação registrada com sucesso!", "sucesso");
         this.aoAtualizarGeral();
-        if (this.estado.abaAtual === "equipamentos") this.carregarLista();
+        if (this.estado.abaAtual === "equipamentos") this.carregarLista(this.paginaAtual);
         if (this.estado.abaAtual === "verificacao") this.aoVerificarPatrimonio(salvo.patrimonio);
         if (this.estado.abaAtual === "conferencia" && this.estado.sessaoConferenciaAtivaId) {
           this.aoAtualizarConferenciaAtiva(null);
@@ -175,27 +193,39 @@ export class TelaEquipamentos {
       }
     });
 
-    // Planilhas (Exportar / Modelo / Importar)
+    // Planilhas (Exportação completa sem limite de 1.000 linhas + Importação em lotes)
     obterElemento("btn-exportar-xlsx").addEventListener("click", async () => {
+      const btn = obterElemento("btn-exportar-xlsx");
+      btn.disabled = true;
+      btn.textContent = "Gerando Excel...";
       try {
         const [eqs, movs] = await Promise.all([
-          this.equipamentoServico.listarEquipamentos(),
-          this.movimentacaoServico.listarMovimentacoes("", 1000),
+          this.equipamentoServico.listarTodosEquipamentos(),
+          this.movimentacaoServico.listarTodasMovimentacoes(),
         ]);
         this.planilhaServico.exportarInventarioExcel(eqs, movs);
-        exibirAviso("Planilha Excel gerada!", "sucesso");
+        exibirAviso(`Excel gerado com ${eqs.length} equipamentos!`, "sucesso");
       } catch (err) {
         exibirAviso(err.message, "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Baixar Excel (.xlsx)";
       }
     });
 
     obterElemento("btn-exportar-csv").addEventListener("click", async () => {
+      const btn = obterElemento("btn-exportar-csv");
+      btn.disabled = true;
+      btn.textContent = "Gerando CSV...";
       try {
-        const eqs = await this.equipamentoServico.listarEquipamentos();
+        const eqs = await this.equipamentoServico.listarTodosEquipamentos();
         this.planilhaServico.exportarInventarioCsv(eqs);
-        exibirAviso("Arquivo CSV gerado!", "sucesso");
+        exibirAviso(`CSV gerado com ${eqs.length} equipamentos!`, "sucesso");
       } catch (err) {
         exibirAviso(err.message, "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Baixar CSV (.csv)";
       }
     });
 
@@ -213,13 +243,16 @@ export class TelaEquipamentos {
       if (!input.files || !input.files[0]) return;
       const btn = obterElemento("btn-importar-enviar");
       btn.disabled = true;
-      btn.textContent = "Importando...";
+      btn.textContent = "Preparando importação...";
       try {
         const res = await this.planilhaServico.importarPlanilha(
           input.files[0],
           obterElemento("importacao-atualizar").checked,
           this.equipamentoServico,
-          this.estado.usuarioAtual.id
+          this.estado.usuarioAtual.id,
+          (textoProgresso) => {
+            btn.textContent = textoProgresso;
+          }
         );
         const caixa = obterElemento("importacao-resultado");
         caixa.classList.remove("oculto");
@@ -232,7 +265,7 @@ export class TelaEquipamentos {
         `;
         exibirAviso("Planilha importada com sucesso!", "sucesso");
         this.aoAtualizarGeral();
-        this.carregarLista();
+        this.carregarLista(1);
       } catch (err) {
         exibirAviso(err.message, "erro");
       } finally {
@@ -242,22 +275,41 @@ export class TelaEquipamentos {
     });
   }
 
-  async carregarLista() {
+  async carregarLista(pagina = 1) {
+    this.paginaAtual = Math.max(1, pagina);
     try {
-      const itens = await this.equipamentoServico.listarEquipamentos({
+      const resp = await this.equipamentoServico.listarEquipamentosPaginado({
         busca: obterElemento("filtro-busca").value,
         tipo: obterElemento("filtro-tipo").value,
         localizacao: obterElemento("filtro-local").value,
         status: obterElemento("filtro-status").value,
+        pagina: this.paginaAtual,
+        tamanhoPagina: TAMANHO_PAGINA,
       });
-      this.estado.equipamentos = itens;
-      obterElemento("contagem-equipamentos").textContent = `${itens.length} equipamento(s) encontrado(s)`;
+
+      this.estado.equipamentos = resp.itens;
+      this.paginaAtual = resp.pagina;
+      this.totalPaginas = resp.totalPaginas;
+
+      const inicio = resp.total === 0 ? 0 : (resp.pagina - 1) * resp.tamanhoPagina + 1;
+      const fim = Math.min(resp.pagina * resp.tamanhoPagina, resp.total);
+      obterElemento("contagem-equipamentos").textContent =
+        resp.total === 0
+          ? "0 equipamentos encontrados"
+          : `Exibindo ${inicio}–${fim} de ${resp.total.toLocaleString("pt-BR")} equipamento(s)`;
+
+      const barraPag = obterElemento("paginacao-equipamentos");
+      barraPag.classList.toggle("oculto", resp.totalPaginas <= 1);
+      obterElemento("info-paginacao").textContent = `Página ${resp.pagina} de ${resp.totalPaginas}`;
+      obterElemento("btn-pag-anterior").disabled = resp.pagina <= 1;
+      obterElemento("btn-pag-proxima").disabled = resp.pagina >= resp.totalPaginas;
+
       const lista = obterElemento("lista-equipamentos");
-      if (itens.length === 0) {
+      if (resp.itens.length === 0) {
         lista.innerHTML = `<div class="estado-vazio">Nenhum equipamento encontrado com os filtros atuais.</div>`;
         return;
       }
-      lista.innerHTML = itens
+      lista.innerHTML = resp.itens
         .map(
           (eq) => `
         <div class="item-equipamento" data-eq-id="${eq.id}">

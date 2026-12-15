@@ -1,4 +1,4 @@
-import { obterClienteSupabase } from "../nucleo/cliente_supabase.js";
+import { buscarTodasPaginas, obterClienteSupabase } from "../nucleo/cliente_supabase.js";
 import { traduzirErroSupabase } from "../nucleo/utilitarios.js";
 import { Equipamento } from "../modelos/Equipamento.js";
 import { ItemConferencia } from "../modelos/ItemConferencia.js";
@@ -7,18 +7,23 @@ import { SessaoConferencia } from "../modelos/SessaoConferencia.js";
 export class ConferenciaServico {
   async _obterEsperadosDaSessao(localFiltro) {
     const sb = obterClienteSupabase();
-    let consulta = sb
-      .from("equipamentos")
-      .select("*")
-      .neq("status", "Baixado")
-      .order("patrimonio", { ascending: true });
-
-    if (localFiltro && localFiltro.trim()) {
-      consulta = consulta.ilike("localizacao", localFiltro.trim());
+    try {
+      const dados = await buscarTodasPaginas(() => {
+        let consulta = sb
+          .from("equipamentos")
+          .select("*")
+          .neq("status", "Baixado")
+          .order("patrimonio", { ascending: true })
+          .order("id", { ascending: true });
+        if (localFiltro && localFiltro.trim()) {
+          consulta = consulta.ilike("localizacao", localFiltro.trim());
+        }
+        return consulta;
+      });
+      return dados.map((r) => Equipamento.deRegistro(r));
+    } catch (error) {
+      throw new Error(traduzirErroSupabase(error));
     }
-    const { data, error } = await consulta;
-    if (error) throw new Error(traduzirErroSupabase(error));
-    return (data || []).map((r) => Equipamento.deRegistro(r));
   }
 
   _calcularTotais(sessao, esperados, itens) {
@@ -41,35 +46,66 @@ export class ConferenciaServico {
 
   async listarSessoes() {
     const sb = obterClienteSupabase();
-    const [respSessoes, respItens, respEq] = await Promise.all([
-      sb
-        .from("sessoes_conferencia")
-        .select("*, criador:usuarios(nome_completo)")
-        .order("criado_em", { ascending: false }),
-      sb
-        .from("itens_conferencia")
-        .select("id, sessao_id, equipamento_id, status, conferido_em")
-        .not("sessao_id", "is", null)
-        .order("conferido_em", { ascending: false }),
-      sb.from("equipamentos").select("id, localizacao, status").neq("status", "Baixado"),
-    ]);
+    const { data: rpcData, error: rpcError } = await sb.rpc("resumo_sessoes_conferencia");
+    if (!rpcError && Array.isArray(rpcData)) {
+      return rpcData.map(
+        (r) =>
+          new SessaoConferencia({
+            id: r.id,
+            nome: r.nome,
+            local_filtro: r.local_filtro,
+            status: r.status,
+            observacoes: r.observacoes,
+            criado_por_id: r.criado_por_id,
+            criadoPorNome: r.criado_por_nome,
+            criado_em: r.criado_em,
+            concluida_em: r.concluida_em,
+            totalEsperado: Number(r.total_esperado || 0),
+            totalConferido: Number(r.total_conferido || 0),
+            totalOk: Number(r.total_ok || 0),
+            totalDivergente: Number(r.total_divergente || 0),
+            totalPendente: Number(r.total_pendente || 0),
+          })
+      );
+    }
 
-    if (respSessoes.error) throw new Error(traduzirErroSupabase(respSessoes.error));
-    if (respItens.error) throw new Error(traduzirErroSupabase(respItens.error));
-    if (respEq.error) throw new Error(traduzirErroSupabase(respEq.error));
+    // Fallback multipágina caso o RPC novo ainda não tenha sido aplicado no SQL Editor
+    try {
+      const [respSessoes, todosItensBrutos, todosAtivosBrutos] = await Promise.all([
+        sb
+          .from("sessoes_conferencia")
+          .select("*, criador:usuarios(nome_completo)")
+          .order("criado_em", { ascending: false }),
+        buscarTodasPaginas(() =>
+          sb
+            .from("itens_conferencia")
+            .select("id, sessao_id, equipamento_id, status, conferido_em")
+            .not("sessao_id", "is", null)
+            .order("conferido_em", { ascending: false })
+            .order("id", { ascending: false })
+        ),
+        buscarTodasPaginas(() =>
+          sb.from("equipamentos").select("id, localizacao, status").neq("status", "Baixado").order("id")
+        ),
+      ]);
 
-    const todosAtivos = (respEq.data || []).map((e) => Equipamento.deRegistro(e));
-    const todosItens = (respItens.data || []).map((i) => ItemConferencia.deRegistro(i));
+      if (respSessoes.error) throw respSessoes.error;
 
-    return (respSessoes.data || []).map((row) => {
-      const sessao = SessaoConferencia.deRegistro(row);
-      const esperados = sessao.localFiltro
-        ? todosAtivos.filter((e) => e.localizacao.toLowerCase() === sessao.localFiltro.toLowerCase())
-        : todosAtivos;
-      const itensDaSessao = todosItens.filter((i) => i.sessaoId === sessao.id);
-      this._calcularTotais(sessao, esperados, itensDaSessao);
-      return sessao;
-    });
+      const todosAtivos = todosAtivosBrutos.map((e) => Equipamento.deRegistro(e));
+      const todosItens = todosItensBrutos.map((i) => ItemConferencia.deRegistro(i));
+
+      return (respSessoes.data || []).map((row) => {
+        const sessao = SessaoConferencia.deRegistro(row);
+        const esperados = sessao.localFiltro
+          ? todosAtivos.filter((e) => e.localizacao.toLowerCase() === sessao.localFiltro.toLowerCase())
+          : todosAtivos;
+        const itensDaSessao = todosItens.filter((i) => i.sessaoId === sessao.id);
+        this._calcularTotais(sessao, esperados, itensDaSessao);
+        return sessao;
+      });
+    } catch (error) {
+      throw new Error(traduzirErroSupabase(error));
+    }
   }
 
   async criarSessao({ nome, localFiltro, observacoes }, usuarioId) {
@@ -91,41 +127,47 @@ export class ConferenciaServico {
 
   async obterDetalheSessao(sessaoId) {
     const sb = obterClienteSupabase();
-    const [respSessao, respItens] = await Promise.all([
-      sb
-        .from("sessoes_conferencia")
-        .select("*, criador:usuarios(nome_completo)")
-        .eq("id", sessaoId)
-        .single(),
-      sb
-        .from("itens_conferencia")
-        .select(`
-          *,
-          equipamento:equipamentos(patrimonio, numero_serie, tipo, marca, modelo, localizacao),
-          usuario:usuarios(nome_completo)
-        `)
-        .eq("sessao_id", sessaoId)
-        .order("conferido_em", { ascending: false }),
-    ]);
+    try {
+      const [respSessao, itensBrutos] = await Promise.all([
+        sb
+          .from("sessoes_conferencia")
+          .select("*, criador:usuarios(nome_completo)")
+          .eq("id", sessaoId)
+          .single(),
+        buscarTodasPaginas(() =>
+          sb
+            .from("itens_conferencia")
+            .select(`
+              *,
+              equipamento:equipamentos(patrimonio, numero_serie, tipo, marca, modelo, localizacao),
+              usuario:usuarios(nome_completo)
+            `)
+            .eq("sessao_id", sessaoId)
+            .order("conferido_em", { ascending: false })
+            .order("id", { ascending: false })
+        ),
+      ]);
 
-    if (respSessao.error) throw new Error(traduzirErroSupabase(respSessao.error));
-    if (respItens.error) throw new Error(traduzirErroSupabase(respItens.error));
+      if (respSessao.error) throw respSessao.error;
 
-    const sessao = SessaoConferencia.deRegistro(respSessao.data);
-    const esperados = await this._obterEsperadosDaSessao(sessao.localFiltro);
-    const itens = (respItens.data || []).map((i) => ItemConferencia.deRegistro(i));
-    const { maisRecentePorEq, conferidosUnicos } = this._calcularTotais(sessao, esperados, itens);
+      const sessao = SessaoConferencia.deRegistro(respSessao.data);
+      const esperados = await this._obterEsperadosDaSessao(sessao.localFiltro);
+      const itens = itensBrutos.map((i) => ItemConferencia.deRegistro(i));
+      const { maisRecentePorEq, conferidosUnicos } = this._calcularTotais(sessao, esperados, itens);
 
-    const pendentes = esperados.filter((e) => !maisRecentePorEq.has(e.id));
-    const divergentes = conferidosUnicos.filter((i) => i.status === "divergente");
+      const pendentes = esperados.filter((e) => !maisRecentePorEq.has(e.id));
+      const divergentes = conferidosUnicos.filter((i) => i.status === "divergente");
 
-    return {
-      sessao,
-      esperados,
-      pendentes,
-      conferidos: conferidosUnicos,
-      divergentes,
-    };
+      return {
+        sessao,
+        esperados,
+        pendentes,
+        conferidos: conferidosUnicos,
+        divergentes,
+      };
+    } catch (error) {
+      throw new Error(traduzirErroSupabase(error));
+    }
   }
 
   async registrarConferencia(

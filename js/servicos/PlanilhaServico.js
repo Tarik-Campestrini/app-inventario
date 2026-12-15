@@ -708,7 +708,7 @@ export class PlanilhaServico {
    * Exporta exatamente no padrão oficial do CSV do GLPI (12 colunas, ';', UTF-8 BOM, aspas),
    * pronto para reimportação direta no GLPI.
    */
-  exportarGlpiCsv(equipamentos) {
+  exportarGlpiCsv(equipamentos, rotuloFiltro = "inventario") {
     const cabecalho = [
       "Nome",
       "Entidade",
@@ -747,8 +747,9 @@ export class PlanilhaServico {
       );
     }
 
+    const sufixoNome = normalizarCabecalho(rotuloFiltro) || "inventario";
     const blob = new Blob(["\ufeff" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-    dispararDownload(blob, `glpi_inventario_${sufixoDataArquivo()}.csv`);
+    dispararDownload(blob, `glpi_${sufixoNome}_${sufixoDataArquivo()}.csv`);
   }
 
   exportarRegistrosLimposExcel(registros) {
@@ -772,7 +773,7 @@ export class PlanilhaServico {
     XLSX.writeFile(pasta, `planilha_limpa_glpi_${sufixoDataArquivo()}.xlsx`);
   }
 
-  exportarInventarioExcel(equipamentos, movimentacoes) {
+  exportarInventarioExcel(equipamentos, movimentacoes, rotuloFiltro = "inventario") {
     const XLSX = obterXlsx();
     const linhasEq = equipamentos.map((eq) => ({
       Nome: eq.nome,
@@ -813,7 +814,8 @@ export class PlanilhaServico {
     const pasta = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhasEq), "Equipamentos");
     XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhasMov), "Movimentacoes");
-    XLSX.writeFile(pasta, `inventario_ti_${sufixoDataArquivo()}.xlsx`);
+    const sufixoNome = normalizarCabecalho(rotuloFiltro) || "inventario";
+    XLSX.writeFile(pasta, `inventario_${sufixoNome}_${sufixoDataArquivo()}.xlsx`);
   }
 
   exportarInventarioCsv(equipamentos) {

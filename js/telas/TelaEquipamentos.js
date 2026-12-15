@@ -49,6 +49,7 @@ export class TelaEquipamentos {
     obterElemento("btn-novo-equipamento").addEventListener("click", () => this.abrirModalCadastro());
     obterElemento("btn-abrir-planilhas").addEventListener("click", () => {
       this.assistenteImportacao.resetar(true);
+      this._popularFiltrosExportacao();
       this.modais.abrir("modal-planilhas");
     });
 
@@ -206,18 +207,27 @@ export class TelaEquipamentos {
       }
     });
 
-    // Planilhas (Exportação completa sem limite de 1.000 linhas + Importação em lotes)
+    // Planilhas (Exportação filtrada por tipo/local sem limite de 1.000 linhas)
     obterElemento("btn-exportar-xlsx").addEventListener("click", async () => {
       const btn = obterElemento("btn-exportar-xlsx");
+      const tipo = obterElemento("exp-tipo").value;
+      const localizacao = obterElemento("exp-local").value;
+      const rotulo = tipo === "__COMPUTADORES__" ? "computadores" : tipo || "todos";
       btn.disabled = true;
       btn.textContent = "Gerando Excel...";
       try {
-        const [eqs, movs] = await Promise.all([
-          this.equipamentoServico.listarTodosEquipamentos(),
+        const [eqs, todasMovs] = await Promise.all([
+          this.equipamentoServico.listarTodosEquipamentos({ tipo, localizacao }),
           this.movimentacaoServico.listarTodasMovimentacoes(),
         ]);
-        this.planilhaServico.exportarInventarioExcel(eqs, movs);
-        exibirAviso(`Excel gerado com ${eqs.length} equipamentos!`, "sucesso");
+        if (eqs.length === 0) {
+          exibirAviso("Nenhum equipamento encontrado para o filtro escolhido.", "alerta");
+          return;
+        }
+        const ids = new Set(eqs.map((e) => e.id));
+        const movsFiltradas = tipo || localizacao ? todasMovs.filter((m) => ids.has(m.equipamentoId)) : todasMovs;
+        this.planilhaServico.exportarInventarioExcel(eqs, movsFiltradas, rotulo);
+        exibirAviso(`Excel gerado com ${eqs.length} equipamento(s)!`, "sucesso");
       } catch (err) {
         exibirAviso(err.message, "erro");
       } finally {
@@ -228,12 +238,19 @@ export class TelaEquipamentos {
 
     obterElemento("btn-exportar-glpi").addEventListener("click", async () => {
       const btn = obterElemento("btn-exportar-glpi");
+      const tipo = obterElemento("exp-tipo").value;
+      const localizacao = obterElemento("exp-local").value;
+      const rotulo = tipo === "__COMPUTADORES__" ? "computadores" : tipo || "todos";
       btn.disabled = true;
       btn.textContent = "Gerando CSV GLPI...";
       try {
-        const eqs = await this.equipamentoServico.listarTodosEquipamentos();
-        this.planilhaServico.exportarGlpiCsv(eqs);
-        exibirAviso(`CSV padrão GLPI gerado com ${eqs.length} equipamentos!`, "sucesso");
+        const eqs = await this.equipamentoServico.listarTodosEquipamentos({ tipo, localizacao });
+        if (eqs.length === 0) {
+          exibirAviso("Nenhum equipamento encontrado para o filtro escolhido.", "alerta");
+          return;
+        }
+        this.planilhaServico.exportarGlpiCsv(eqs, rotulo);
+        exibirAviso(`CSV padrão GLPI gerado com ${eqs.length} equipamento(s)!`, "sucesso");
       } catch (err) {
         exibirAviso(err.message, "erro");
       } finally {
@@ -241,30 +258,27 @@ export class TelaEquipamentos {
         btn.textContent = "Baixar CSV Padrão GLPI (.csv)";
       }
     });
+  }
 
-    obterElemento("btn-exportar-csv").addEventListener("click", async () => {
-      const btn = obterElemento("btn-exportar-csv");
-      btn.disabled = true;
-      btn.textContent = "Gerando CSV...";
-      try {
-        const eqs = await this.equipamentoServico.listarTodosEquipamentos();
-        this.planilhaServico.exportarInventarioCsv(eqs);
-        exibirAviso(`CSV gerado com ${eqs.length} equipamentos!`, "sucesso");
-      } catch (err) {
-        exibirAviso(err.message, "erro");
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Baixar CSV (.csv)";
-      }
-    });
+  _popularFiltrosExportacao() {
+    const selTipo = obterElemento("exp-tipo");
+    const tipoTela = obterElemento("filtro-tipo").value;
+    selTipo.innerHTML =
+      `<option value="">Todos os equipamentos</option>` +
+      `<option value="__COMPUTADORES__">Computadores (Desktop + Notebook + Mini PC)</option>` +
+      (this.estado.tipos || [])
+        .map((t) => `<option value="${escaparHtml(t)}">${escaparHtml(t)}</option>`)
+        .join("");
+    selTipo.value = tipoTela || "__COMPUTADORES__";
 
-    obterElemento("btn-baixar-modelo").addEventListener("click", () => {
-      try {
-        this.planilhaServico.baixarModeloExcel();
-      } catch (err) {
-        exibirAviso(err.message, "erro");
-      }
-    });
+    const selLocal = obterElemento("exp-local");
+    const localTela = obterElemento("filtro-local").value;
+    selLocal.innerHTML =
+      `<option value="">Todos os locais</option>` +
+      (this.estado.localizacoes || [])
+        .map((l) => `<option value="${escaparHtml(l)}">${escaparHtml(l)}</option>`)
+        .join("");
+    selLocal.value = localTela || "";
   }
 
   async carregarLista(pagina = 1) {

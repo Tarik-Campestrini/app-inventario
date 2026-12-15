@@ -131,14 +131,28 @@ export class EquipamentoServico {
   }
 
   /**
-   * Busca TODOS os equipamentos em lotes de 1.000 (para exportação completa e importação sem cortes).
+   * Busca TODOS os equipamentos em lotes de 1.000 (opcionalmente filtrados por tipo/localização),
+   * sem corte de 1.000 linhas — ideal para exportação por categoria GLPI e importação.
    */
-  async listarTodosEquipamentos() {
+  async listarTodosEquipamentos(filtros = {}) {
     const sb = obterClienteSupabase();
     try {
-      const dados = await buscarTodasPaginas(() =>
-        sb.from("equipamentos").select(SELECT_EQUIPAMENTO).order("patrimonio", { ascending: true }).order("id")
-      );
+      const dados = await buscarTodasPaginas(() => {
+        let q = sb
+          .from("equipamentos")
+          .select(SELECT_EQUIPAMENTO)
+          .order("patrimonio", { ascending: true })
+          .order("id");
+        if (filtros.tipo === "__COMPUTADORES__") {
+          q = q.in("tipo", ["Desktop", "Notebook", "Mini PC"]);
+        } else if (filtros.tipo) {
+          q = q.eq("tipo", filtros.tipo);
+        }
+        if (filtros.localizacao) {
+          q = q.eq("localizacao", filtros.localizacao);
+        }
+        return q;
+      });
       return dados.map((r) => Equipamento.deRegistro(r));
     } catch (error) {
       throw new Error(traduzirErroSupabase(error));

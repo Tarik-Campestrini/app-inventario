@@ -91,7 +91,9 @@ export class ConferenciaServico {
       // Corrige silenciosamente sessões antigas com local_filtro="Todos" no banco
       for (const r of rpcData) {
         if (String(r.local_filtro || "").trim() !== "" && normalizarFiltroLocal(r.local_filtro) === "") {
-          await sb.from("sessoes_conferencia").update({ local_filtro: "" }).eq("id", r.id).catch(() => {});
+          try {
+            await sb.from("sessoes_conferencia").update({ local_filtro: "" }).eq("id", r.id);
+          } catch {}
         }
       }
     }

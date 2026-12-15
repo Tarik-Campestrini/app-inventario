@@ -121,6 +121,8 @@ export class AplicacaoInventario {
 
   entrarNoSistema(usuario) {
     this.estado.definirUsuario(usuario);
+    const splash = obterElemento("tela-carregando");
+    if (splash) splash.classList.add("oculto");
     obterElemento("tela-login").classList.add("oculto");
     obterElemento("estrutura-app").classList.remove("oculto");
     obterElemento("barra-topo-usuario").textContent = `${usuario.nomeCompleto} (${usuario.rotuloPerfil})`;

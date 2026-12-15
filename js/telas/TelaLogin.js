@@ -105,6 +105,8 @@ export class TelaLogin {
 
   async exibir() {
     this._limparErro();
+    const splash = obterElemento("tela-carregando");
+    if (splash) splash.classList.add("oculto");
     obterElemento("estrutura-app").classList.add("oculto");
     obterElemento("tela-login").classList.remove("oculto");
     obterElemento("login-senha").value = "";

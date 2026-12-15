@@ -10,16 +10,22 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=12" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=12" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=12" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=12" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=13" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=13" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=13" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=13" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
 
+  <!-- TELA DE CARREGAMENTO INICIAL (EVITA PISCAR LOGIN QUANDO JÁ LOGADO) -->
+  <section id="tela-carregando" class="tela-carregando">
+    <img src="./imagens/icone.svg" alt="PatrimônioTI" />
+    <div class="carregando-texto">Carregando PatrimônioTI...</div>
+  </section>
+
   <!-- TELA DE LOGIN / CONFIGURAÇÃO INICIAL -->
-  <section id="tela-login" class="tela-autenticacao">
+  <section id="tela-login" class="tela-autenticacao oculto">
     <div class="cartao-autenticacao">
       <div class="marca-autenticacao">
         <img src="./imagens/icone.svg" alt="PatrimônioTI" />
@@ -781,6 +787,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=12"></script>
+  <script type="module" src="./js/principal.js?v=13"></script>
 </body>
 </html>

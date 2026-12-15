@@ -1,0 +1,78 @@
+/* Modal do Leitor de Câmera sempre acima de todos os outros modais */
+.modal-leitor-topo {
+  z-index: 200 !important;
+}
+
+.leitor-visor {
+  position: relative;
+  width: 100%;
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f172a;
+  aspect-ratio: 4 / 3;
+  max-height: 52vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.leitor-visor video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.leitor-sobreposicao {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.leitor-mira {
+  width: 88%;
+  height: 52%;
+  border: 2px solid rgba(255, 255, 255, 0.92);
+  border-radius: 12px;
+  box-shadow: 0 0 0 9999px rgba(15, 23, 42, 0.44);
+  position: relative;
+}
+
+.leitor-laser {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 50%;
+  height: 2px;
+  background: #ef4444;
+  box-shadow: 0 0 8px #ef4444;
+  animation: pulsoLaser 1.6s ease-in-out infinite;
+}
+
+@keyframes pulsoLaser {
+  0%, 100% { opacity: 0.35; transform: translateY(-10px); }
+  50% { opacity: 1; transform: translateY(10px); }
+}
+
+.leitor-status {
+  font-size: 0.82rem;
+  color: var(--cor-texto-suave);
+  text-align: center;
+  margin-top: 8px;
+}
+
+.leitor-zoom-linha {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  font-size: 0.84rem;
+  color: var(--cor-texto-suave);
+}
+
+.leitor-zoom-linha input[type="range"] {
+  flex: 1;
+}

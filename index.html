@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e3a8a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>PatrimônioTI — Inventário de Equipamentos</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=3" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=3" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=3" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=3" />
+</head>
+<body>
+  <div id="avisos-container" class="avisos-container"></div>
+
+  <!-- TELA DE LOGIN / CONFIGURAÇÃO INICIAL -->
+  <section id="tela-login" class="tela-autenticacao">
+    <div class="cartao-autenticacao">
+      <div class="marca-autenticacao">
+        <img src="./imagens/icone.svg" alt="PatrimônioTI" />
+        <div>
+          <h1>PatrimônioTI</h1>
+          <p>Controle e Conferência de Equipamentos</p>
+        </div>
+      </div>
+
+      <div id="login-erro" class="alerta alerta-perigo oculto"></div>
+
+      <!-- Bloco de Configuração do Supabase (quando ainda não preenchido em configuracao.js) -->
+      <div id="bloco-config-supabase" class="oculto">
+        <div class="alerta alerta-info">
+          <strong>Conecte seu banco Supabase:</strong> informe a <strong>Project URL</strong> e a <strong>Chave Pública (anon key)</strong> do seu projeto no Supabase (veja <code>docs/GUIA_PUBLICACAO_GITHUB_PAGES.md</code>).
+        </div>
+        <form id="form-config-supabase">
+          <div class="grupo-campo">
+            <label for="cfg-supabase-url">URL do Projeto Supabase *</label>
+            <input id="cfg-supabase-url" class="campo mono" type="url" placeholder="https://seu-projeto.supabase.co" required />
+          </div>
+          <div class="grupo-campo">
+            <label for="cfg-supabase-chave">Chave Pública (anon key) *</label>
+            <textarea id="cfg-supabase-chave" class="campo mono" rows="3" placeholder="eyJhbGciOiJIUzI1NiIs..." required></textarea>
+          </div>
+          <button type="submit" class="botao botao-primario botao-bloco">Conectar ao Supabase</button>
+        </form>
+      </div>
+
+      <!-- Bloco de Login / Primeiro Acesso -->
+      <div id="bloco-form-login">
+        <form id="form-login">
+          <div class="grupo-campo oculto" id="grupo-nome-primeiro-acesso">
+            <label for="login-nome-primeiro">Nome Completo (Administrador Inicial)</label>
+            <input id="login-nome-primeiro" class="campo" type="text" placeholder="Ex: Tarik Campestrini" />
+          </div>
+          <div class="grupo-campo">
+            <label for="login-email">E-mail</label>
+            <input id="login-email" class="campo" type="email" autocomplete="email" placeholder="seu@email.com" required />
+          </div>
+          <div class="grupo-campo">
+            <label for="login-senha">Senha</label>
+            <input id="login-senha" class="campo" type="password" autocomplete="current-password" minlength="6" placeholder="Mínimo 6 caracteres" required />
+          </div>
+          <button type="submit" class="botao botao-primario botao-bloco" id="btn-entrar">Entrar</button>
+        </form>
+
+        <div style="margin-top: 14px; display: flex; flex-direction: column; gap: 8px;">
+          <button type="button" class="botao botao-fantasma botao-pequeno botao-bloco oculto" id="btn-alternar-primeiro-acesso">
+            Primeiro acesso? Criar conta de Administrador
+          </button>
+          <button type="button" class="botao botao-fantasma botao-pequeno botao-bloco oculto" id="btn-alterar-supabase">
+            Trocar conexão do Supabase
+          </button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ESTRUTURA PRINCIPAL DO APP -->
+  <div id="estrutura-app" class="estrutura-app oculto">
+    <header class="barra-topo">
+      <div class="barra-topo-marca">
+        <img src="./imagens/icone.svg" alt="" />
+        <span>PatrimônioTI</span>
+      </div>
+      <nav class="nav-desktop" id="nav-desktop">
+        <button data-aba="verificacao" class="ativo">Ler / Verificar</button>
+        <button data-aba="equipamentos">Equipamentos</button>
+        <button data-aba="conferencia">Conferência</button>
+        <button data-aba="movimentacoes">Movimentações</button>
+        <button data-aba="conta">Conta</button>
+      </nav>
+      <div class="barra-topo-usuario" id="barra-topo-usuario"></div>
+    </header>
+
+    <main class="conteudo-principal">
+      <!-- ABA 1: LER / VERIFICAR -->
+      <section id="aba-verificacao" class="visao-aba">
+        <div class="grade-indicadores">
+          <div class="indicador">
+            <div class="indicador-rotulo">Total Equipamentos</div>
+            <div class="indicador-valor" id="ind-total">0</div>
+          </div>
+          <div class="indicador ok">
+            <div class="indicador-rotulo">Conferidos OK</div>
+            <div class="indicador-valor" id="ind-ok">0</div>
+          </div>
+          <div class="indicador perigo">
+            <div class="indicador-rotulo">Divergentes</div>
+            <div class="indicador-valor" id="ind-divergente">0</div>
+          </div>
+          <div class="indicador alerta">
+            <div class="indicador-rotulo">Sem Conferência</div>
+            <div class="indicador-valor" id="ind-pendente">0</div>
+          </div>
+        </div>
+
+        <div class="destaque-leitura">
+          <h2>Leitura Rápida de Patrimônio</h2>
+          <p>Aponte a câmera para o código de barras ou QR Code para conferir o número de série, mover de local ou cadastrar um equipamento.</p>
+          <button type="button" class="botao-escanear-grande" id="btn-escanear-principal">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/>
+              <path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/>
+              <line x1="7" y1="8" x2="7" y2="16"/><line x1="11" y1="8" x2="11" y2="16"/>
+              <line x1="14" y1="8" x2="14" y2="16"/><line x1="17" y1="8" x2="17" y2="16"/>
+            </svg>
+            Escanear Código de Barras / QR
+          </button>
+          <form id="form-busca-manual" class="busca-manual-linha">
+            <input id="input-busca-manual" type="text" placeholder="Ou digite o patrimônio ou nº de série..." autocomplete="off" />
+            <button type="submit">Buscar</button>
+          </form>
+        </div>
+
+        <div id="resultado-verificacao"></div>
+
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h3 class="cartao-titulo">Movimentações Recentes</h3>
+            <button class="botao botao-fantasma botao-pequeno" id="btn-inicio-novo-eq">+ Novo Equipamento</button>
+          </div>
+          <div id="inicio-movimentacoes-recentes"></div>
+        </div>
+      </section>
+
+      <!-- ABA 2: EQUIPAMENTOS -->
+      <section id="aba-equipamentos" class="visao-aba oculto">
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h2 class="cartao-titulo">Equipamentos Cadastrados</h2>
+            <div class="barra-acoes">
+              <button class="botao botao-primario botao-pequeno" id="btn-novo-equipamento">+ Cadastrar</button>
+              <button class="botao botao-contorno botao-pequeno" id="btn-abrir-planilhas">Importar / Exportar</button>
+            </div>
+          </div>
+
+          <div class="barra-filtros">
+            <input id="filtro-busca" class="campo" type="search" placeholder="Buscar patrimônio, série, modelo, responsável..." />
+            <select id="filtro-tipo" class="campo">
+              <option value="">Todos os tipos</option>
+            </select>
+            <select id="filtro-local" class="campo">
+              <option value="">Todos os locais</option>
+            </select>
+            <select id="filtro-status" class="campo">
+              <option value="">Todos os status</option>
+              <option value="Ativo">Ativo</option>
+              <option value="Em manutenção">Em manutenção</option>
+              <option value="Em estoque">Em estoque</option>
+              <option value="Baixado">Baixado</option>
+            </select>
+          </div>
+
+          <div id="contagem-equipamentos" style="font-size: 0.84rem; color: #64748b; margin-bottom: 10px;"></div>
+          <div id="lista-equipamentos" class="lista-pilha"></div>
+        </div>
+      </section>
+
+      <!-- ABA 3: CONFERÊNCIA DE INVENTÁRIO -->
+      <section id="aba-conferencia" class="visao-aba oculto">
+        <div id="visao-lista-conferencias">
+          <div class="cartao">
+            <div class="cartao-cabecalho">
+              <h2 class="cartao-titulo">Sessões de Conferência de Inventário</h2>
+              <button class="botao botao-primario botao-pequeno" id="btn-nova-conferencia">+ Nova Conferência</button>
+            </div>
+            <p style="font-size: 0.88rem; color: #475569; margin-bottom: 14px;">
+              Crie uma sessão para percorrer a empresa ou um setor específico, bipar cada equipamento e acompanhar em tempo real o que já foi conferido e o que falta.
+            </p>
+            <div id="lista-conferencias" class="lista-pilha"></div>
+          </div>
+        </div>
+
+        <div id="visao-detalhe-conferencia" class="oculto">
+          <div class="cartao">
+            <div class="cartao-cabecalho">
+              <button class="botao botao-fantasma botao-pequeno" id="btn-voltar-conferencias">← Voltar</button>
+              <div class="barra-acoes">
+                <button class="botao botao-contorno botao-pequeno" id="btn-exportar-conferencia">Exportar Excel</button>
+                <button class="botao botao-alerta botao-pequeno" id="btn-alternar-status-conferencia">Concluir</button>
+              </div>
+            </div>
+            <div id="cabecalho-detalhe-conferencia"></div>
+            <div id="controles-leitura-conferencia" style="margin-top: 14px;">
+              <button type="button" class="botao botao-primario botao-bloco" id="btn-escanear-conferencia">
+                Escanear Equipamento nesta Conferência
+              </button>
+              <form id="form-conferencia-manual" class="busca-manual-linha" style="margin-top: 8px;">
+                <input id="input-conferencia-manual" class="campo" type="text" placeholder="Ou digite o patrimônio para conferir..." autocomplete="off" />
+                <button type="submit" class="botao botao-contorno">Conferir</button>
+              </form>
+            </div>
+            <div id="conferencia-item-ativo" style="margin-top: 12px;"></div>
+          </div>
+
+          <div class="cartao">
+            <div class="sub-abas" id="sub-abas-conferencia">
+              <button data-subaba="pendentes" class="ativo">Pendentes (<span id="cont-conf-pend">0</span>)</button>
+              <button data-subaba="conferidos">Conferidos (<span id="cont-conf-ok">0</span>)</button>
+              <button data-subaba="divergentes">Divergentes (<span id="cont-conf-div">0</span>)</button>
+            </div>
+            <div id="lista-itens-conferencia" class="lista-pilha"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 4: MOVIMENTAÇÕES -->
+      <section id="aba-movimentacoes" class="visao-aba oculto">
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h2 class="cartao-titulo">Histórico de Movimentações</h2>
+          </div>
+          <div class="grupo-campo">
+            <input id="busca-movimentacoes" class="campo" type="search" placeholder="Filtrar por patrimônio, local anterior/novo, responsável ou motivo..." />
+          </div>
+          <div id="lista-movimentacoes"></div>
+        </div>
+      </section>
+
+      <!-- ABA 5: CONTA E USUÁRIOS -->
+      <section id="aba-conta" class="visao-aba oculto">
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h2 class="cartao-titulo">Minha Conta</h2>
+            <button class="botao botao-perigo botao-pequeno" id="btn-sair">Sair</button>
+          </div>
+          <div id="info-conta" class="grade-informacoes"></div>
+
+          <h3 class="cartao-titulo" style="margin: 16px 0 10px; font-size: 0.98rem;">Alterar Minha Senha</h3>
+          <form id="form-alterar-senha">
+            <div class="linha-formulario">
+              <div class="grupo-campo">
+                <label for="senha-nova">Nova Senha (mín. 6)</label>
+                <input id="senha-nova" type="password" class="campo" minlength="6" required />
+              </div>
+              <div class="grupo-campo">
+                <label for="senha-confirmar">Confirmar Nova Senha</label>
+                <input id="senha-confirmar" type="password" class="campo" minlength="6" required />
+              </div>
+            </div>
+            <button type="submit" class="botao botao-primario botao-pequeno">Atualizar Senha</button>
+          </form>
+        </div>
+
+        <div class="cartao oculto" id="cartao-usuarios-admin">
+          <div class="cartao-cabecalho">
+            <h2 class="cartao-titulo">Gerenciar Usuários</h2>
+            <button class="botao botao-primario botao-pequeno" id="btn-novo-usuario">+ Novo Usuário</button>
+          </div>
+          <div id="lista-usuarios" class="lista-pilha"></div>
+        </div>
+      </section>
+    </main>
+
+    <!-- NAVEGAÇÃO INFERIOR (CELULAR) -->
+    <nav class="nav-inferior" id="nav-inferior">
+      <button data-aba="verificacao" class="ativo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><line x1="8" y1="8" x2="8" y2="16"/><line x1="12" y1="8" x2="12" y2="16"/><line x1="16" y1="8" x2="16" y2="16"/></svg>
+        Ler
+      </button>
+      <button data-aba="equipamentos">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        Itens
+      </button>
+      <button data-aba="conferencia">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        Conferir
+      </button>
+      <button data-aba="movimentacoes">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+        Histórico
+      </button>
+      <button data-aba="conta">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        Conta
+      </button>
+    </nav>
+  </div>
+
+  <!-- MODAL: CADASTRAR / EDITAR EQUIPAMENTO -->
+  <div id="modal-equipamento" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3 id="eq-modal-titulo">Cadastrar Equipamento</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-equipamento">&times;</button>
+      </div>
+      <form id="form-equipamento">
+        <input type="hidden" id="eq-id" />
+        <input type="hidden" id="eq-local-original" />
+        <input type="hidden" id="eq-resp-original" />
+
+        <div class="grupo-campo">
+          <label for="eq-patrimonio">Patrimônio (Código de Barras) *</label>
+          <div class="campo-com-botao">
+            <input id="eq-patrimonio" class="campo mono" required placeholder="Ex: PAT-000123" />
+            <button type="button" class="botao botao-contorno botao-pequeno" id="btn-ler-patrimonio">Ler</button>
+          </div>
+        </div>
+
+        <div class="grupo-campo">
+          <label for="eq-serie">Número de Série</label>
+          <div class="campo-com-botao">
+            <input id="eq-serie" class="campo mono" placeholder="Ex: 5CD1234ABC" />
+            <button type="button" class="botao botao-contorno botao-pequeno" id="btn-ler-serie">Ler</button>
+          </div>
+        </div>
+
+        <div class="linha-formulario">
+          <div class="grupo-campo">
+            <label for="eq-tipo">Tipo *</label>
+            <input id="eq-tipo" class="campo" list="lista-tipos-sugestao" placeholder="Notebook, Monitor..." required />
+            <datalist id="lista-tipos-sugestao">
+              <option value="Notebook"></option>
+              <option value="Desktop"></option>
+              <option value="Monitor"></option>
+              <option value="Impressora"></option>
+              <option value="Nobreak"></option>
+              <option value="Switch"></option>
+              <option value="Roteador"></option>
+              <option value="Servidor"></option>
+              <option value="Celular/Tablet"></option>
+              <option value="Periférico"></option>
+              <option value="Outro"></option>
+            </datalist>
+          </div>
+          <div class="grupo-campo">
+            <label for="eq-status">Status</label>
+            <select id="eq-status" class="campo">
+              <option value="Ativo">Ativo</option>
+              <option value="Em manutenção">Em manutenção</option>
+              <option value="Em estoque">Em estoque</option>
+              <option value="Baixado">Baixado</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="linha-formulario">
+          <div class="grupo-campo">
+            <label for="eq-marca">Marca</label>
+            <input id="eq-marca" class="campo" placeholder="Ex: Dell, Lenovo, HP" />
+          </div>
+          <div class="grupo-campo">
+            <label for="eq-modelo">Modelo</label>
+            <input id="eq-modelo" class="campo" placeholder="Ex: Latitude 5430" />
+          </div>
+        </div>
+
+        <div class="linha-formulario">
+          <div class="grupo-campo">
+            <label for="eq-localizacao">Localização / Setor</label>
+            <input id="eq-localizacao" class="campo" list="lista-locais-sugestao" placeholder="Ex: Financeiro - Sala 2" />
+            <datalist id="lista-locais-sugestao"></datalist>
+          </div>
+          <div class="grupo-campo">
+            <label for="eq-responsavel">Responsável</label>
+            <input id="eq-responsavel" class="campo" placeholder="Nome do colaborador" />
+          </div>
+        </div>
+
+        <div class="grupo-campo oculto" id="grupo-motivo-mov">
+          <label for="eq-motivo">Motivo da mudança de local/responsável</label>
+          <input id="eq-motivo" class="campo" placeholder="Ex: Transferência de setor" />
+        </div>
+
+        <div class="grupo-campo">
+          <label for="eq-obs">Observações</label>
+          <textarea id="eq-obs" class="campo" rows="2" placeholder="Acessórios, estado físico, patrimônio antigo..."></textarea>
+        </div>
+
+        <div style="display: flex; gap: 8px; margin-top: 14px;">
+          <button type="submit" class="botao botao-primario" style="flex: 1;">Salvar Equipamento</button>
+          <button type="button" class="botao botao-perigo oculto" id="btn-excluir-equipamento">Excluir</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: MOVER EQUIPAMENTO -->
+  <div id="modal-mover" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3>Mover Equipamento de Local</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-mover">&times;</button>
+      </div>
+      <div id="mover-eq-resumo" class="alerta alerta-info"></div>
+      <form id="form-mover">
+        <input type="hidden" id="mover-eq-id" />
+        <div class="grupo-campo">
+          <label for="mover-local-novo">Nova Localização / Setor *</label>
+          <input id="mover-local-novo" class="campo" list="lista-locais-sugestao" required placeholder="Ex: RH - 2º Andar" />
+        </div>
+        <div class="grupo-campo">
+          <label for="mover-resp-novo">Novo Responsável (opcional)</label>
+          <input id="mover-resp-novo" class="campo" placeholder="Mantenha ou informe o novo responsável" />
+        </div>
+        <div class="grupo-campo">
+          <label for="mover-motivo">Motivo / Observação</label>
+          <input id="mover-motivo" class="campo" placeholder="Ex: Troca de posto de trabalho" />
+        </div>
+        <button type="submit" class="botao botao-primario botao-bloco">Registrar Movimentação</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: REPORTAR DIVERGÊNCIA -->
+  <div id="modal-divergencia" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3>Reportar Divergência</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-divergencia">&times;</button>
+      </div>
+      <div id="div-eq-resumo" class="alerta alerta-aviso"></div>
+      <form id="form-divergencia">
+        <input type="hidden" id="div-eq-id" />
+        <input type="hidden" id="div-sessao-id" />
+        <input type="hidden" id="div-patrimonio" />
+        <div class="grupo-campo">
+          <label for="div-serie">Nº de Série físico encontrado (se diferente)</label>
+          <div class="campo-com-botao">
+            <input id="div-serie" class="campo mono" placeholder="Digite ou escaneie o serial físico" />
+            <button type="button" class="botao botao-contorno botao-pequeno" id="btn-ler-serie-divergencia">Ler</button>
+          </div>
+        </div>
+        <div class="grupo-campo">
+          <label for="div-local">Local onde foi encontrado (se diferente)</label>
+          <input id="div-local" class="campo" list="lista-locais-sugestao" placeholder="Ex: Almoxarifado" />
+        </div>
+        <div class="grupo-campo">
+          <label for="div-obs">Descrição da divergência *</label>
+          <textarea id="div-obs" class="campo" rows="3" required placeholder="Ex: Etiqueta de patrimônio colada em equipamento com outro número de série"></textarea>
+        </div>
+        <button type="submit" class="botao botao-perigo botao-bloco">Registrar Divergência</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: NOVA SESSÃO DE CONFERÊNCIA -->
+  <div id="modal-conferencia" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3>Nova Conferência de Inventário</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-conferencia">&times;</button>
+      </div>
+      <form id="form-nova-conferencia">
+        <div class="grupo-campo">
+          <label for="conf-nome">Nome da Conferência *</label>
+          <input id="conf-nome" class="campo" required placeholder="Ex: Inventário TI — Dezembro/2026" />
+        </div>
+        <div class="grupo-campo">
+          <label for="conf-local">Filtrar por Local (deixe vazio para todos os ativos)</label>
+          <input id="conf-local" class="campo" list="lista-locais-sugestao" placeholder="Ex: Financeiro" />
+        </div>
+        <div class="grupo-campo">
+          <label for="conf-obs">Observações</label>
+          <textarea id="conf-obs" class="campo" rows="2"></textarea>
+        </div>
+        <button type="submit" class="botao botao-primario botao-bloco">Iniciar Conferência</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: PLANILHAS (IMPORTAR / EXPORTAR) -->
+  <div id="modal-planilhas" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3>Planilhas (Excel / CSV)</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-planilhas">&times;</button>
+      </div>
+      <div class="grupo-campo">
+        <label>Exportar Inventário Atual</label>
+        <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+          <button type="button" id="btn-exportar-xlsx" class="botao botao-sucesso botao-pequeno">Baixar Excel (.xlsx)</button>
+          <button type="button" id="btn-exportar-csv" class="botao botao-contorno botao-pequeno">Baixar CSV (.csv)</button>
+          <button type="button" id="btn-baixar-modelo" class="botao botao-fantasma botao-pequeno">Baixar Modelo (.xlsx)</button>
+        </div>
+      </div>
+      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 16px 0;" />
+      <form id="form-importar">
+        <div class="grupo-campo">
+          <label for="importacao-arquivo">Importar Planilha (.xlsx ou .csv)</label>
+          <input id="importacao-arquivo" type="file" accept=".xlsx,.xlsm,.csv" class="campo" required />
+        </div>
+        <div class="grupo-campo" style="display: flex; align-items: center; gap: 8px;">
+          <input id="importacao-atualizar" type="checkbox" checked style="width: 18px; height: 18px;" />
+          <label for="importacao-atualizar" style="margin: 0;">Atualizar equipamentos já cadastrados (mesmo patrimônio)</label>
+        </div>
+        <button type="submit" class="botao botao-primario botao-bloco" id="btn-importar-enviar">Importar Planilha</button>
+      </form>
+      <div id="importacao-resultado" class="oculto" style="margin-top: 12px;"></div>
+    </div>
+  </div>
+
+  <!-- MODAL: USUÁRIO (ADMIN) -->
+  <div id="modal-usuario" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3 id="usr-modal-titulo">Novo Usuário</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-usuario">&times;</button>
+      </div>
+      <form id="form-usuario">
+        <input type="hidden" id="usr-id" />
+        <div class="grupo-campo">
+          <label for="usr-nome">Nome Completo *</label>
+          <input id="usr-nome" class="campo" required placeholder="Ex: João Silva" />
+        </div>
+        <div class="grupo-campo">
+          <label for="usr-email">E-mail de Acesso *</label>
+          <input id="usr-email" type="email" class="campo" required placeholder="joao@empresa.com" />
+        </div>
+        <div class="linha-formulario">
+          <div class="grupo-campo">
+            <label for="usr-perfil">Perfil</label>
+            <select id="usr-perfil" class="campo">
+              <option value="operador">Operador</option>
+              <option value="admin">Administrador</option>
+            </select>
+          </div>
+          <div class="grupo-campo oculto" id="grupo-usr-ativo">
+            <label for="usr-ativo">Situação</label>
+            <select id="usr-ativo" class="campo">
+              <option value="true">Ativo</option>
+              <option value="false">Inativo</option>
+            </select>
+          </div>
+        </div>
+        <div class="grupo-campo" id="grupo-usr-senha">
+          <label for="usr-senha">Senha Inicial (mín. 6 caracteres) *</label>
+          <input id="usr-senha" type="password" class="campo" minlength="6" />
+        </div>
+        <button type="submit" class="botao botao-primario botao-bloco">Salvar Usuário</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: LEITOR DE CÂMERA (SEMPRE NO FINAL DO DOM E NO TOPO DOS MODAIS) -->
+  <div id="modal-leitor" class="modal-fundo modal-leitor-topo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3 id="leitor-titulo">Ler Código de Barras / QR Code</h3>
+        <button class="modal-fechar" id="btn-fechar-leitor" aria-label="Fechar câmera">&times;</button>
+      </div>
+      <div id="leitor-aviso-https" class="alerta alerta-aviso oculto">
+        A câmera ao vivo exige <strong>HTTPS</strong> no celular. Use o link do GitHub Pages ou o botão <strong>Ler de uma Foto</strong> abaixo.
+      </div>
+      <div id="leitor-erro" class="alerta alerta-perigo oculto"></div>
+
+      <div class="leitor-visor">
+        <video id="leitor-video" autoplay playsinline muted></video>
+        <div class="leitor-sobreposicao">
+          <div class="leitor-mira">
+            <div class="leitor-laser"></div>
+          </div>
+        </div>
+      </div>
+      <div id="leitor-status" class="leitor-status">Iniciando câmera...</div>
+
+      <div id="leitor-zoom-linha" class="leitor-zoom-linha oculto">
+        <span>Zoom:</span>
+        <input type="range" id="leitor-zoom-slider" min="1" max="3" step="0.1" value="1" />
+        <span id="leitor-zoom-valor">1.0x</span>
+      </div>
+
+      <div style="display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap;">
+        <button type="button" class="botao botao-contorno botao-pequeno oculto" id="btn-trocar-camera">Trocar Câmera</button>
+        <button type="button" class="botao botao-contorno botao-pequeno oculto" id="btn-lanterna">Ligar Lanterna</button>
+        <label class="botao botao-fantasma botao-pequeno" style="cursor: pointer;">
+          Ler de uma Foto
+          <input type="file" id="leitor-arquivo-foto" accept="image/*" capture="environment" class="oculto" />
+        </label>
+      </div>
+      <form id="form-leitor-manual" class="busca-manual-linha" style="margin-top: 12px;">
+        <input id="leitor-codigo-manual" class="campo" type="text" placeholder="Digitar código manualmente..." />
+        <button type="submit" class="botao botao-primario">Usar</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Bibliotecas locais (sem dependência de CDN externo) -->
+  <script src="./vendor/supabase.min.js"></script>
+  <script src="./vendor/xlsx.full.min.js"></script>
+  <script src="./vendor/zxing-reader.js"></script>
+  <script type="module" src="./js/principal.js?v=3"></script>
+</body>
+</html>

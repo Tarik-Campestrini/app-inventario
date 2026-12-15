@@ -1,0 +1,266 @@
+import {
+  escaparHtml,
+  exibirAviso,
+  formatarDataHora,
+  obterElemento,
+  seloStatusConferencia,
+} from "../nucleo/utilitarios.js";
+
+export class TelaConferencia {
+  constructor({ estado, conferenciaServico, planilhaServico, leitorCamera, modais, telaVerificacao }) {
+    this.estado = estado;
+    this.conferenciaServico = conferenciaServico;
+    this.planilhaServico = planilhaServico;
+    this.leitorCamera = leitorCamera;
+    this.modais = modais;
+    this.telaVerificacao = telaVerificacao;
+    this._vincularEventos();
+  }
+
+  _vincularEventos() {
+    obterElemento("btn-nova-conferencia").addEventListener("click", () => {
+      obterElemento("conf-nome").value = "";
+      obterElemento("conf-local").value = "";
+      obterElemento("conf-obs").value = "";
+      this.modais.abrir("modal-conferencia");
+    });
+
+    obterElemento("form-nova-conferencia").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      try {
+        const criada = await this.conferenciaServico.criarSessao(
+          {
+            nome: obterElemento("conf-nome").value,
+            localFiltro: obterElemento("conf-local").value,
+            observacoes: obterElemento("conf-obs").value,
+          },
+          this.estado.usuarioAtual.id
+        );
+        this.modais.fechar("modal-conferencia");
+        exibirAviso("Sessão de conferência iniciada!", "sucesso");
+        await this.abrirDetalhe(criada.id);
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    obterElemento("lista-conferencias").addEventListener("click", (e) => {
+      const cartao = e.target.closest("[data-sessao-id]");
+      if (cartao) this.abrirDetalhe(Number(cartao.dataset.sessaoId));
+    });
+
+    obterElemento("btn-voltar-conferencias").addEventListener("click", () => {
+      obterElemento("conferencia-item-ativo").innerHTML = "";
+      this.carregarSessoes();
+    });
+
+    obterElemento("btn-escanear-conferencia").addEventListener("click", () => {
+      this.leitorCamera.abrir("Conferência — Ler Patrimônio", (codigo) => {
+        obterElemento("input-conferencia-manual").value = codigo;
+        this.consultarItemNaSessao(codigo);
+      });
+    });
+
+    obterElemento("form-conferencia-manual").addEventListener("submit", (e) => {
+      e.preventDefault();
+      this.consultarItemNaSessao(obterElemento("input-conferencia-manual").value);
+    });
+
+    obterElemento("sub-abas-conferencia").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-subaba]");
+      if (btn) {
+        this.estado.subAbaConferencia = btn.dataset.subaba;
+        this._renderizarSubAba();
+      }
+    });
+
+    obterElemento("lista-itens-conferencia").addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-conferir-patrimonio]");
+      if (btn) {
+        this.consultarItemNaSessao(btn.dataset.conferirPatrimonio);
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    });
+
+    obterElemento("btn-exportar-conferencia").addEventListener("click", () => {
+      if (!this.estado.detalheConferenciaAtiva) return;
+      try {
+        this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva);
+        exibirAviso("Relatório Excel da conferência gerado!", "sucesso");
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    obterElemento("btn-alternar-status-conferencia").addEventListener("click", async () => {
+      if (!this.estado.detalheConferenciaAtiva) return;
+      const aberta = this.estado.detalheConferenciaAtiva.sessao.estaAberta;
+      const novoStatus = aberta ? "concluida" : "aberta";
+      try {
+        await this.conferenciaServico.alterarStatusSessao(this.estado.sessaoConferenciaAtivaId, novoStatus);
+        exibirAviso(aberta ? "Conferência concluída!" : "Conferência reaberta!", "sucesso");
+        await this.abrirDetalhe(this.estado.sessaoConferenciaAtivaId);
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+  }
+
+  consultarItemNaSessao(codigo) {
+    this.telaVerificacao.consultarECarregarCartao(
+      codigo,
+      "conferencia-item-ativo",
+      this.estado.sessaoConferenciaAtivaId,
+      (id) => this.abrirDetalhe(id)
+    );
+  }
+
+  async carregarSessoes() {
+    obterElemento("visao-detalhe-conferencia").classList.add("oculto");
+    obterElemento("visao-lista-conferencias").classList.remove("oculto");
+    this.estado.sessaoConferenciaAtivaId = null;
+
+    try {
+      const sessoes = await this.conferenciaServico.listarSessoes();
+      const lista = obterElemento("lista-conferencias");
+      if (sessoes.length === 0) {
+        lista.innerHTML = `<div class="estado-vazio">Nenhuma sessão de conferência criada ainda. Clique em "+ Nova Conferência" para começar.</div>`;
+        return;
+      }
+      lista.innerHTML = sessoes
+        .map(
+          (s) => `
+        <div class="item-equipamento" data-sessao-id="${s.id}">
+          <div class="item-equipamento-topo">
+            <div class="item-equipamento-titulo">${escaparHtml(s.nome)}</div>
+            <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
+          </div>
+          <div class="item-equipamento-meta">
+            <span><strong>Escopo:</strong> ${escaparHtml(s.localFiltro || "Todos os locais")}</span>
+            <span><strong>Criada:</strong> ${formatarDataHora(s.criadoEm)}</span>
+          </div>
+          <div class="barra-progresso"><div class="barra-progresso-preenchimento" style="width:${s.percentualConcluido}%"></div></div>
+          <div class="item-equipamento-meta">
+            <span><strong>${s.percentualConcluido}%</strong> (${s.totalConferido} conferidos / ${s.totalEsperado} esperados)</span>
+            <span style="color:#15803d;">OK: ${s.totalOk}</span>
+            <span style="color:#b91c1c;">Divergentes: ${s.totalDivergente}</span>
+            <span style="color:#b45309;">Pendentes: ${s.totalPendente}</span>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+    } catch (err) {
+      exibirAviso(err.message, "erro");
+    }
+  }
+
+  async abrirDetalhe(sessaoId) {
+    this.estado.sessaoConferenciaAtivaId = sessaoId;
+    obterElemento("visao-lista-conferencias").classList.add("oculto");
+    obterElemento("visao-detalhe-conferencia").classList.remove("oculto");
+
+    try {
+      const detalhe = await this.conferenciaServico.obterDetalheSessao(sessaoId);
+      this.estado.detalheConferenciaAtiva = detalhe;
+      const s = detalhe.sessao;
+
+      obterElemento("cabecalho-detalhe-conferencia").innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+          <h2>${escaparHtml(s.nome)}</h2>
+          <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
+        </div>
+        <p style="font-size: 0.86rem; color: #64748b; margin-top: 4px;">
+          Local: <strong>${escaparHtml(s.localFiltro || "Todos os locais")}</strong> • Criada por ${escaparHtml(s.criadoPorNome || "—")} em ${formatarDataHora(s.criadoEm)}
+        </p>
+        <div class="barra-progresso" style="margin-top: 10px;"><div class="barra-progresso-preenchimento" style="width:${s.percentualConcluido}%"></div></div>
+        <div class="item-equipamento-meta">
+          <span><strong>${s.percentualConcluido}%</strong> concluído</span>
+          <span>Esperados: <strong>${s.totalEsperado}</strong></span>
+          <span style="color:#15803d;">OK: <strong>${s.totalOk}</strong></span>
+          <span style="color:#b91c1c;">Divergentes: <strong>${s.totalDivergente}</strong></span>
+          <span style="color:#b45309;">Pendentes: <strong>${s.totalPendente}</strong></span>
+        </div>
+      `;
+
+      obterElemento("btn-alternar-status-conferencia").textContent = s.estaAberta
+        ? "Concluir Conferência"
+        : "Reabrir";
+      obterElemento("controles-leitura-conferencia").classList.toggle("oculto", !s.estaAberta);
+
+      obterElemento("cont-conf-pend").textContent = detalhe.pendentes.length;
+      obterElemento("cont-conf-ok").textContent = detalhe.conferidos.length;
+      obterElemento("cont-conf-div").textContent = detalhe.divergentes.length;
+      this._renderizarSubAba();
+    } catch (err) {
+      exibirAviso(err.message, "erro");
+    }
+  }
+
+  _renderizarSubAba() {
+    const detalhe = this.estado.detalheConferenciaAtiva;
+    if (!detalhe) return;
+    const sub = this.estado.subAbaConferencia;
+
+    document.querySelectorAll("#sub-abas-conferencia button").forEach((b) => {
+      b.classList.toggle("ativo", b.dataset.subaba === sub);
+    });
+
+    const lista = obterElemento("lista-itens-conferencia");
+    const aberta = detalhe.sessao.estaAberta;
+
+    if (sub === "pendentes") {
+      if (detalhe.pendentes.length === 0) {
+        lista.innerHTML = `<div class="estado-vazio">Todos os equipamentos esperados já foram conferidos!</div>`;
+        return;
+      }
+      lista.innerHTML = detalhe.pendentes
+        .map(
+          (eq) => `
+        <div class="item-equipamento">
+          <div class="item-equipamento-topo">
+            <div>
+              <span class="etiqueta-patrimonio" style="font-size:0.88rem;">${escaparHtml(eq.patrimonio)}</span>
+              <strong style="margin-left: 6px;">${escaparHtml(eq.resumo)}</strong>
+            </div>
+            <span class="selo selo-alerta">Pendente</span>
+          </div>
+          <div class="item-equipamento-meta">
+            <span><strong>Nº Série:</strong> <span class="mono">${escaparHtml(eq.numeroSerie || "—")}</span></span>
+            <span><strong>Local:</strong> ${escaparHtml(eq.localizacao || "—")}</span>
+            <span><strong>Resp.:</strong> ${escaparHtml(eq.responsavel || "—")}</span>
+          </div>
+          ${aberta ? `<div style="margin-top:8px;"><button class="botao botao-primario botao-pequeno" data-conferir-patrimonio="${escaparHtml(eq.patrimonio)}">Abrir para Conferir</button></div>` : ""}
+        </div>
+      `
+        )
+        .join("");
+      return;
+    }
+
+    const itens = sub === "conferidos" ? detalhe.conferidos : detalhe.divergentes;
+    if (itens.length === 0) {
+      lista.innerHTML = `<div class="estado-vazio">Nenhum item nesta lista.</div>`;
+      return;
+    }
+    lista.innerHTML = itens
+      .map(
+        (it) => `
+      <div class="item-historico ${it.status}">
+        <div class="item-historico-data">${formatarDataHora(it.conferidoEm)} • Conferido por ${escaparHtml(it.usuarioNome || "—")}</div>
+        <div style="display:flex; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+          <div><strong>${escaparHtml(it.patrimonio)}</strong> — ${escaparHtml(it.equipamentoResumo)}</div>
+          ${seloStatusConferencia(it.status)}
+        </div>
+        <div style="font-size: 0.85rem; color: #334155; margin-top: 4px;">
+          Nº Série cadastrado: <span class="mono">${escaparHtml(it.numeroSerieCadastrado || "—")}</span>
+          ${it.numeroSerieInformado ? ` | Informado: <strong class="mono">${escaparHtml(it.numeroSerieInformado)}</strong>` : ""}
+        </div>
+        ${it.localEncontrado ? `<div style="font-size: 0.83rem; color: #475569;">Local encontrado: ${escaparHtml(it.localEncontrado)}</div>` : ""}
+        ${it.observacao ? `<div style="font-size: 0.83rem; color: #b91c1c; margin-top: 2px;">Obs: ${escaparHtml(it.observacao)}</div>` : ""}
+      </div>
+    `
+      )
+      .join("");
+  }
+}

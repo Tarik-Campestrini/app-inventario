@@ -1,0 +1,327 @@
+import {
+  escaparHtml,
+  exibirAviso,
+  obterElemento,
+  seloStatusConferencia,
+  seloStatusEquipamento,
+} from "../nucleo/utilitarios.js";
+
+export class TelaEquipamentos {
+  constructor({
+    estado,
+    equipamentoServico,
+    movimentacaoServico,
+    planilhaServico,
+    leitorCamera,
+    modais,
+    aoVerificarPatrimonio,
+    aoAtualizarGeral,
+    aoAtualizarConferenciaAtiva,
+  }) {
+    this.estado = estado;
+    this.equipamentoServico = equipamentoServico;
+    this.movimentacaoServico = movimentacaoServico;
+    this.planilhaServico = planilhaServico;
+    this.leitorCamera = leitorCamera;
+    this.modais = modais;
+    this.aoVerificarPatrimonio = aoVerificarPatrimonio;
+    this.aoAtualizarGeral = aoAtualizarGeral;
+    this.aoAtualizarConferenciaAtiva = aoAtualizarConferenciaAtiva;
+    this._temporizadorFiltro = null;
+    this._vincularEventos();
+  }
+
+  _vincularEventos() {
+    obterElemento("btn-novo-equipamento").addEventListener("click", () => this.abrirModalCadastro());
+    obterElemento("btn-abrir-planilhas").addEventListener("click", () => {
+      obterElemento("importacao-arquivo").value = "";
+      obterElemento("importacao-resultado").classList.add("oculto");
+      this.modais.abrir("modal-planilhas");
+    });
+
+    // Filtros
+    obterElemento("filtro-busca").addEventListener("input", () => {
+      clearTimeout(this._temporizadorFiltro);
+      this._temporizadorFiltro = setTimeout(() => this.carregarLista(), 220);
+    });
+    ["filtro-tipo", "filtro-local", "filtro-status"].forEach((id) => {
+      obterElemento(id).addEventListener("change", () => this.carregarLista());
+    });
+
+    // Cliques na lista
+    obterElemento("lista-equipamentos").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-acao]");
+      if (btn) {
+        e.stopPropagation();
+        const acao = btn.dataset.acao;
+        if (acao === "verificar") {
+          this.aoVerificarPatrimonio(btn.dataset.patrimonio);
+          return;
+        }
+        const eq = this.estado.equipamentos.find((x) => x.id === Number(btn.dataset.id));
+        if (!eq) return;
+        if (acao === "mover") this.abrirModalMover(eq);
+        if (acao === "editar") this.abrirModalCadastro(eq);
+        return;
+      }
+      const cartao = e.target.closest(".item-equipamento[data-eq-id]");
+      if (cartao) {
+        const eq = this.estado.equipamentos.find((x) => x.id === Number(cartao.dataset.eqId));
+        if (eq) this.aoVerificarPatrimonio(eq.patrimonio);
+      }
+    });
+
+    // Scanner nos campos do formulário
+    obterElemento("btn-ler-patrimonio").addEventListener("click", () => {
+      this.leitorCamera.abrir("Ler Código de Barras do Patrimônio", (codigo) => {
+        obterElemento("eq-patrimonio").value = codigo;
+      });
+    });
+
+    obterElemento("btn-ler-serie").addEventListener("click", () => {
+      this.leitorCamera.abrir("Ler Código de Barras do Nº de Série", (codigo) => {
+        obterElemento("eq-serie").value = codigo;
+      });
+    });
+
+    const checarMudancaLocal = () => {
+      if (!obterElemento("eq-id").value) return;
+      const mudou =
+        obterElemento("eq-localizacao").value.trim() !== obterElemento("eq-local-original").value.trim() ||
+        obterElemento("eq-responsavel").value.trim() !== obterElemento("eq-resp-original").value.trim();
+      obterElemento("grupo-motivo-mov").classList.toggle("oculto", !mudou);
+    };
+    obterElemento("eq-localizacao").addEventListener("input", checarMudancaLocal);
+    obterElemento("eq-responsavel").addEventListener("input", checarMudancaLocal);
+
+    // Salvar equipamento
+    obterElemento("form-equipamento").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const idTexto = obterElemento("eq-id").value;
+      const dados = {
+        patrimonio: obterElemento("eq-patrimonio").value.trim(),
+        numeroSerie: obterElemento("eq-serie").value.trim(),
+        tipo: obterElemento("eq-tipo").value.trim(),
+        marca: obterElemento("eq-marca").value.trim(),
+        modelo: obterElemento("eq-modelo").value.trim(),
+        localizacao: obterElemento("eq-localizacao").value.trim(),
+        responsavel: obterElemento("eq-responsavel").value.trim(),
+        status: obterElemento("eq-status").value,
+        observacoes: obterElemento("eq-obs").value.trim(),
+      };
+      const motivo = obterElemento("eq-motivo").value.trim();
+
+      try {
+        const salvo = idTexto
+          ? await this.equipamentoServico.atualizarEquipamento(
+              Number(idTexto),
+              dados,
+              motivo,
+              this.estado.usuarioAtual.id
+            )
+          : await this.equipamentoServico.criarEquipamento(dados, this.estado.usuarioAtual.id);
+
+        this.modais.fechar("modal-equipamento");
+        exibirAviso(idTexto ? "Equipamento atualizado!" : "Equipamento cadastrado com sucesso!", "sucesso");
+        this.aoAtualizarGeral();
+        if (this.estado.abaAtual === "equipamentos") this.carregarLista();
+        if (this.estado.abaAtual === "verificacao") this.aoVerificarPatrimonio(salvo.patrimonio);
+        if (this.estado.abaAtual === "conferencia" && this.estado.sessaoConferenciaAtivaId) {
+          this.aoAtualizarConferenciaAtiva(salvo.patrimonio);
+        }
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    // Excluir equipamento (somente Admin)
+    obterElemento("btn-excluir-equipamento").addEventListener("click", async () => {
+      const idTexto = obterElemento("eq-id").value;
+      if (!idTexto || !confirm("Tem certeza que deseja excluir este equipamento e seu histórico?")) return;
+      try {
+        await this.equipamentoServico.excluirEquipamento(Number(idTexto));
+        this.modais.fechar("modal-equipamento");
+        exibirAviso("Equipamento excluído.", "sucesso");
+        obterElemento("resultado-verificacao").innerHTML = "";
+        this.aoAtualizarGeral();
+        if (this.estado.abaAtual === "equipamentos") this.carregarLista();
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    // Movimentação rápida
+    obterElemento("form-mover").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const id = Number(obterElemento("mover-eq-id").value);
+      try {
+        const salvo = await this.equipamentoServico.moverEquipamento(
+          id,
+          obterElemento("mover-local-novo").value,
+          obterElemento("mover-resp-novo").value,
+          obterElemento("mover-motivo").value,
+          this.estado.usuarioAtual.id
+        );
+        this.modais.fechar("modal-mover");
+        exibirAviso("Movimentação registrada com sucesso!", "sucesso");
+        this.aoAtualizarGeral();
+        if (this.estado.abaAtual === "equipamentos") this.carregarLista();
+        if (this.estado.abaAtual === "verificacao") this.aoVerificarPatrimonio(salvo.patrimonio);
+        if (this.estado.abaAtual === "conferencia" && this.estado.sessaoConferenciaAtivaId) {
+          this.aoAtualizarConferenciaAtiva(null);
+        }
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    // Planilhas (Exportar / Modelo / Importar)
+    obterElemento("btn-exportar-xlsx").addEventListener("click", async () => {
+      try {
+        const [eqs, movs] = await Promise.all([
+          this.equipamentoServico.listarEquipamentos(),
+          this.movimentacaoServico.listarMovimentacoes("", 1000),
+        ]);
+        this.planilhaServico.exportarInventarioExcel(eqs, movs);
+        exibirAviso("Planilha Excel gerada!", "sucesso");
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    obterElemento("btn-exportar-csv").addEventListener("click", async () => {
+      try {
+        const eqs = await this.equipamentoServico.listarEquipamentos();
+        this.planilhaServico.exportarInventarioCsv(eqs);
+        exibirAviso("Arquivo CSV gerado!", "sucesso");
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    obterElemento("btn-baixar-modelo").addEventListener("click", () => {
+      try {
+        this.planilhaServico.baixarModeloExcel();
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      }
+    });
+
+    obterElemento("form-importar").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const input = obterElemento("importacao-arquivo");
+      if (!input.files || !input.files[0]) return;
+      const btn = obterElemento("btn-importar-enviar");
+      btn.disabled = true;
+      btn.textContent = "Importando...";
+      try {
+        const res = await this.planilhaServico.importarPlanilha(
+          input.files[0],
+          obterElemento("importacao-atualizar").checked,
+          this.equipamentoServico,
+          this.estado.usuarioAtual.id
+        );
+        const caixa = obterElemento("importacao-resultado");
+        caixa.classList.remove("oculto");
+        caixa.innerHTML = `
+          <div class="alerta alerta-info">
+            <strong>Importação concluída!</strong><br/>
+            Lidos: ${res.totalLido} • Criados: <strong>${res.criados}</strong> • Atualizados: <strong>${res.atualizados}</strong> • Ignorados: ${res.ignorados}
+            ${res.erros.length ? `<br/><span style="color:#b91c1c;">Avisos: ${escaparHtml(res.erros.join(" | "))}</span>` : ""}
+          </div>
+        `;
+        exibirAviso("Planilha importada com sucesso!", "sucesso");
+        this.aoAtualizarGeral();
+        this.carregarLista();
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Importar Planilha";
+      }
+    });
+  }
+
+  async carregarLista() {
+    try {
+      const itens = await this.equipamentoServico.listarEquipamentos({
+        busca: obterElemento("filtro-busca").value,
+        tipo: obterElemento("filtro-tipo").value,
+        localizacao: obterElemento("filtro-local").value,
+        status: obterElemento("filtro-status").value,
+      });
+      this.estado.equipamentos = itens;
+      obterElemento("contagem-equipamentos").textContent = `${itens.length} equipamento(s) encontrado(s)`;
+      const lista = obterElemento("lista-equipamentos");
+      if (itens.length === 0) {
+        lista.innerHTML = `<div class="estado-vazio">Nenhum equipamento encontrado com os filtros atuais.</div>`;
+        return;
+      }
+      lista.innerHTML = itens
+        .map(
+          (eq) => `
+        <div class="item-equipamento" data-eq-id="${eq.id}">
+          <div class="item-equipamento-topo">
+            <div>
+              <span class="etiqueta-patrimonio" style="font-size: 0.9rem;">${escaparHtml(eq.patrimonio)}</span>
+              <span class="item-equipamento-titulo" style="margin-left: 8px;">${escaparHtml(eq.resumo)}</span>
+            </div>
+            <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+              ${seloStatusEquipamento(eq.status)}
+              ${seloStatusConferencia(eq.ultimaConferenciaStatus)}
+            </div>
+          </div>
+          <div class="item-equipamento-meta">
+            <span><strong>Nº Série:</strong> <span class="mono">${escaparHtml(eq.numeroSerie || "—")}</span></span>
+            <span><strong>Local:</strong> ${escaparHtml(eq.localizacao || "—")}</span>
+            <span><strong>Resp.:</strong> ${escaparHtml(eq.responsavel || "—")}</span>
+          </div>
+          <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
+            <button class="botao botao-fantasma botao-pequeno" data-acao="verificar" data-patrimonio="${escaparHtml(eq.patrimonio)}">Verificar</button>
+            <button class="botao botao-contorno botao-pequeno" data-acao="mover" data-id="${eq.id}">Mover</button>
+            <button class="botao botao-contorno botao-pequeno" data-acao="editar" data-id="${eq.id}">Editar</button>
+          </div>
+        </div>
+      `
+        )
+        .join("");
+    } catch (err) {
+      exibirAviso(err.message, "erro");
+    }
+  }
+
+  abrirModalCadastro(eq = null, patrimonioInicial = "") {
+    obterElemento("eq-id").value = eq ? eq.id : "";
+    obterElemento("eq-modal-titulo").textContent = eq
+      ? `Editar Patrimônio ${eq.patrimonio}`
+      : "Cadastrar Equipamento";
+    obterElemento("eq-patrimonio").value = eq ? eq.patrimonio : patrimonioInicial;
+    obterElemento("eq-serie").value = eq ? eq.numeroSerie : "";
+    obterElemento("eq-tipo").value = eq ? eq.tipo : "Notebook";
+    obterElemento("eq-marca").value = eq ? eq.marca : "";
+    obterElemento("eq-modelo").value = eq ? eq.modelo : "";
+    obterElemento("eq-localizacao").value = eq ? eq.localizacao : "";
+    obterElemento("eq-responsavel").value = eq ? eq.responsavel : "";
+    obterElemento("eq-status").value = eq ? eq.status : "Ativo";
+    obterElemento("eq-obs").value = eq ? eq.observacoes : "";
+    obterElemento("eq-local-original").value = eq ? eq.localizacao : "";
+    obterElemento("eq-resp-original").value = eq ? eq.responsavel : "";
+    obterElemento("eq-motivo").value = "";
+    obterElemento("grupo-motivo-mov").classList.add("oculto");
+
+    obterElemento("btn-excluir-equipamento").classList.toggle("oculto", !(eq && this.estado.ehAdministrador()));
+    this.modais.abrir("modal-equipamento");
+  }
+
+  abrirModalMover(eq) {
+    obterElemento("mover-eq-id").value = eq.id;
+    obterElemento("mover-eq-resumo").innerHTML = `
+      <strong>${escaparHtml(eq.patrimonio)}</strong> — ${escaparHtml(eq.resumo)}<br/>
+      Local atual: <strong>${escaparHtml(eq.localizacao || "Não informado")}</strong> • Responsável atual: <strong>${escaparHtml(eq.responsavel || "—")}</strong>
+    `;
+    obterElemento("mover-local-novo").value = eq.localizacao || "";
+    obterElemento("mover-resp-novo").value = eq.responsavel || "";
+    obterElemento("mover-motivo").value = "";
+    this.modais.abrir("modal-mover");
+  }
+}

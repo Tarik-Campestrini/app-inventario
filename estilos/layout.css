@@ -1,0 +1,171 @@
+/* Tela de Login e Configuração Inicial */
+.tela-autenticacao {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: linear-gradient(145deg, #1e3a8a 0%, #2563eb 55%, #0f172a 100%);
+}
+
+.cartao-autenticacao {
+  width: 100%;
+  max-width: 440px;
+  background: var(--cor-superficie);
+  border-radius: 20px;
+  padding: 30px 24px;
+  box-shadow: var(--sombra-forte);
+}
+
+.marca-autenticacao {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+
+.marca-autenticacao img {
+  width: 48px;
+  height: 48px;
+  border-radius: 12px;
+}
+
+.marca-autenticacao h1 {
+  font-size: 1.35rem;
+  color: var(--cor-texto);
+}
+
+.marca-autenticacao p {
+  font-size: 0.85rem;
+  color: var(--cor-texto-suave);
+}
+
+/* Estrutura Principal */
+.estrutura-app {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  padding-bottom: calc(var(--altura-nav-inferior) + 18px);
+}
+
+.barra-topo {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  background: var(--cor-primaria-escura);
+  color: #ffffff;
+  padding: 12px 16px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.15);
+}
+
+.barra-topo-marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 700;
+  font-size: 1.05rem;
+}
+
+.barra-topo-marca img {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+}
+
+.barra-topo-usuario {
+  font-size: 0.85rem;
+  color: #e2e8f0;
+  text-align: right;
+}
+
+.nav-desktop {
+  display: none;
+  gap: 6px;
+}
+
+.nav-desktop button {
+  background: transparent;
+  border: none;
+  color: #cbd5e1;
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-weight: 600;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.nav-desktop button:hover {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+
+.nav-desktop button.ativo {
+  background: rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+}
+
+.conteudo-principal {
+  width: 100%;
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 16px;
+  flex: 1;
+}
+
+/* Barra Inferior (Celular) */
+.nav-inferior {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: var(--altura-nav-inferior);
+  background: var(--cor-superficie);
+  border-top: 1px solid var(--cor-borda);
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  z-index: 35;
+  padding-bottom: env(safe-area-inset-bottom, 0);
+}
+
+.nav-inferior button {
+  background: none;
+  border: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  color: var(--cor-texto-claro);
+  font-size: 0.7rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 6px 2px;
+}
+
+.nav-inferior button svg {
+  width: 22px;
+  height: 22px;
+}
+
+.nav-inferior button.ativo {
+  color: var(--cor-primaria);
+}
+
+@media (min-width: 768px) {
+  .estrutura-app {
+    padding-bottom: 24px;
+  }
+
+  .nav-inferior {
+    display: none;
+  }
+
+  .nav-desktop {
+    display: flex;
+  }
+}

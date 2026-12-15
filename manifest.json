@@ -1,0 +1,19 @@
+{
+  "name": "PatrimônioTI — Inventário de Equipamentos",
+  "short_name": "PatrimônioTI",
+  "description": "Coleta, conferência e controle de patrimônio de equipamentos de informática com leitor de código de barras e QR Code.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f1f5f9",
+  "theme_color": "#1e3a8a",
+  "orientation": "portrait-primary",
+  "icons": [
+    {
+      "src": "./imagens/icone.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

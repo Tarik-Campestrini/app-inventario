@@ -4,9 +4,18 @@ import { Equipamento } from "../modelos/Equipamento.js";
 import { ItemConferencia } from "../modelos/ItemConferencia.js";
 import { SessaoConferencia } from "../modelos/SessaoConferencia.js";
 
+const FILTROS_TODOS = new Set(["", "todos", "todas", "todos os locais", "todos os ativos", "geral", "all", "*"]);
+
+function normalizarFiltroLocal(valor) {
+  const limpo = String(valor || "").trim();
+  if (FILTROS_TODOS.has(limpo.toLowerCase())) return "";
+  return limpo;
+}
+
 export class ConferenciaServico {
   async _obterEsperadosDaSessao(regionalId, localFiltro) {
     const sb = obterClienteSupabase();
+    const filtro = normalizarFiltroLocal(localFiltro);
     try {
       const dados = await buscarTodasPaginas(() => {
         let consulta = sb
@@ -16,8 +25,8 @@ export class ConferenciaServico {
           .neq("status", "Baixado")
           .order("patrimonio", { ascending: true })
           .order("id", { ascending: true });
-        if (localFiltro && localFiltro.trim()) {
-          consulta = consulta.ilike("localizacao", `%${localFiltro.trim()}%`);
+        if (filtro) {
+          consulta = consulta.ilike("localizacao", `%${filtro}%`);
         }
         return consulta;
       });
@@ -53,25 +62,38 @@ export class ConferenciaServico {
       p_regional_id: regId,
     });
     if (!rpcError && Array.isArray(rpcData)) {
-      return rpcData.map(
-        (r) =>
-          new SessaoConferencia({
-            id: r.id,
-            nome: r.nome,
-            local_filtro: r.local_filtro,
-            status: r.status,
-            observacoes: r.observacoes,
-            criado_por_id: r.criado_por_id,
-            criadoPorNome: r.criado_por_nome,
-            criado_em: r.criado_em,
-            concluida_em: r.concluida_em,
-            totalEsperado: Number(r.total_esperado || 0),
-            totalConferido: Number(r.total_conferido || 0),
-            totalOk: Number(r.total_ok || 0),
-            totalDivergente: Number(r.total_divergente || 0),
-            totalPendente: Number(r.total_pendente || 0),
-          })
+      // Se existir alguma sessão antiga salva com texto "Todos" no filtro e 0 esperados,
+      // corrige automaticamente para "" (todos os locais) e recalcula com precisão.
+      const precisaRecalcular = rpcData.some(
+        (r) => String(r.local_filtro || "").trim() !== "" && normalizarFiltroLocal(r.local_filtro) === ""
       );
+      if (!precisaRecalcular) {
+        return rpcData.map(
+          (r) =>
+            new SessaoConferencia({
+              id: r.id,
+              nome: r.nome,
+              local_filtro: normalizarFiltroLocal(r.local_filtro),
+              status: r.status,
+              observacoes: r.observacoes,
+              criado_por_id: r.criado_por_id,
+              criadoPorNome: r.criado_por_nome,
+              criado_em: r.criado_em,
+              concluida_em: r.concluida_em,
+              totalEsperado: Number(r.total_esperado || 0),
+              totalConferido: Number(r.total_conferido || 0),
+              totalOk: Number(r.total_ok || 0),
+              totalDivergente: Number(r.total_divergente || 0),
+              totalPendente: Number(r.total_pendente || 0),
+            })
+        );
+      }
+      // Corrige silenciosamente sessões antigas com local_filtro="Todos" no banco
+      for (const r of rpcData) {
+        if (String(r.local_filtro || "").trim() !== "" && normalizarFiltroLocal(r.local_filtro) === "") {
+          await sb.from("sessoes_conferencia").update({ local_filtro: "" }).eq("id", r.id).catch(() => {});
+        }
+      }
     }
 
     try {
@@ -107,10 +129,10 @@ export class ConferenciaServico {
 
       return (respSessoes.data || []).map((row) => {
         const sessao = SessaoConferencia.deRegistro(row);
-        const esperados = sessao.localFiltro
-          ? todosAtivos.filter((e) =>
-              e.localizacao.toLowerCase().includes(sessao.localFiltro.trim().toLowerCase())
-            )
+        const filtro = normalizarFiltroLocal(sessao.localFiltro);
+        sessao.localFiltro = filtro;
+        const esperados = filtro
+          ? todosAtivos.filter((e) => e.localizacao.toLowerCase().includes(filtro.toLowerCase()))
           : todosAtivos;
         const itensDaSessao = todosItens.filter((i) => i.sessaoId === sessao.id);
         this._calcularTotais(sessao, esperados, itensDaSessao);
@@ -128,7 +150,7 @@ export class ConferenciaServico {
       .insert({
         regional_id: Number(regionalId),
         nome: String(nome || "").trim(),
-        local_filtro: String(localFiltro || "").trim(),
+        local_filtro: normalizarFiltroLocal(localFiltro),
         observacoes: String(observacoes || "").trim(),
         status: "aberta",
         criado_por_id: usuarioId,
@@ -168,6 +190,7 @@ export class ConferenciaServico {
       if (respSessao.error) throw respSessao.error;
 
       const sessao = SessaoConferencia.deRegistro(respSessao.data);
+      sessao.localFiltro = normalizarFiltroLocal(sessao.localFiltro);
       const esperados = await this._obterEsperadosDaSessao(regId, sessao.localFiltro);
       const itens = itensBrutos.map((i) => ItemConferencia.deRegistro(i));
       const { maisRecentePorEq, conferidosUnicos } = this._calcularTotais(sessao, esperados, itens);
@@ -206,7 +229,7 @@ export class ConferenciaServico {
         const localAtual = String(localEncontrado || "").trim().toLowerCase();
         const compativel =
           sessoesAbertas.find((s) => {
-            const filtro = String(s.local_filtro || "").trim().toLowerCase();
+            const filtro = normalizarFiltroLocal(s.local_filtro).toLowerCase();
             return !filtro || (localAtual && localAtual.includes(filtro));
           }) || null;
         if (compativel) {

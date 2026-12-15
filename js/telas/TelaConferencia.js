@@ -23,7 +23,13 @@ export class TelaConferencia {
   _vincularEventos() {
     obterElemento("btn-nova-conferencia").addEventListener("click", () => {
       obterElemento("conf-nome").value = "";
-      obterElemento("conf-local").value = "";
+      const selLocal = obterElemento("conf-local");
+      selLocal.innerHTML =
+        `<option value="">Todos os locais da regional</option>` +
+        (this.estado.localizacoes || [])
+          .map((l) => `<option value="${escaparHtml(l)}">${escaparHtml(l)}</option>`)
+          .join("");
+      selLocal.value = "";
       obterElemento("conf-obs").value = "";
       this.modais.abrir("modal-conferencia");
     });

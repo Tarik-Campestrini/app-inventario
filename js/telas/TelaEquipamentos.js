@@ -37,7 +37,11 @@ export class TelaEquipamentos {
       estado: this.estado,
       planilhaServico: this.planilhaServico,
       equipamentoServico: this.equipamentoServico,
-      aoConcluirImportacao: () => {
+      aoConcluirImportacao: (res) => {
+        if (!res || !res.erros || res.erros.length === 0) {
+          this.assistenteImportacao.resetar(true);
+          this.modais.fechar("modal-planilhas");
+        }
         this.aoAtualizarGeral();
         this.carregarLista(1);
       },

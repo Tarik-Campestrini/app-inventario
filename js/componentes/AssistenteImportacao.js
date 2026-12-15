@@ -129,8 +129,11 @@ export class AssistenteImportacao {
             ${res.erros.length ? `<br/><span style="color:#b91c1c;">Avisos: ${escaparHtml(res.erros.join(" | "))}</span>` : ""}
           </div>
         `;
-        exibirAviso(`Importação concluída (${res.criados} novos, ${res.atualizados} atualizados)!`, "sucesso");
-        if (this.aoConcluirImportacao) this.aoConcluirImportacao();
+        exibirAviso(
+          `Importação concluída: ${res.criados} novo(s), ${res.atualizados} atualizado(s)${res.ignorados ? `, ${res.ignorados} ignorado(s)` : ""}!`,
+          "sucesso"
+        );
+        if (this.aoConcluirImportacao) this.aoConcluirImportacao(res);
       } catch (err) {
         exibirAviso(err.message, "erro");
       } finally {

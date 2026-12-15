@@ -9,10 +9,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=7" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=7" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=7" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=7" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=8" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=8" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=8" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=8" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -536,7 +536,7 @@
 
           <div class="grupo-campo oculto" id="grupo-imp-todas-abas" style="display: flex; align-items: center; gap: 8px;">
             <input id="imp-todas-abas" type="checkbox" style="width: 18px; height: 18px;" />
-            <label for="imp-todas-abas" style="margin: 0;">Importar todas as abas da planilha de uma vez</label>
+            <label for="imp-todas-abas" style="margin: 0;">Importar todas as abas válidas de uma vez (pula automaticamente abas de Contagem/Resumo e vazias)</label>
           </div>
 
           <div class="caixa-secao-importacao">
@@ -545,8 +545,12 @@
             </div>
             <div class="grade-mapeamento">
               <div class="grupo-campo">
-                <label for="map-patrimonio">Patrimônio *</label>
+                <label for="map-patrimonio">Patrimônio (ou Prefixo) *</label>
                 <select id="map-patrimonio" class="campo campo-map"></select>
+              </div>
+              <div class="grupo-campo">
+                <label for="map-numeroPatrimonio">Número do Patrimônio (se separado)</label>
+                <select id="map-numeroPatrimonio" class="campo campo-map"></select>
               </div>
               <div class="grupo-campo">
                 <label for="map-numeroSerie">Número de Série</label>
@@ -588,9 +592,11 @@
               Limpeza Automática
             </div>
             <div class="lista-checks-importacao">
-              <label><input id="imp-extrair-tipo-marca" type="checkbox" checked /> Extrair Tipo e Marca automaticamente de descrições (ex.: "Notebook Dell Latitude")</label>
-              <label><input id="imp-padronizar-textos" type="checkbox" checked /> Padronizar espaços e maiúsculas/minúsculas em Setor e Responsável</label>
-              <label><input id="imp-extras-obs" type="checkbox" checked /> Guardar colunas não mapeadas em Observações (não perder informações)</label>
+              <label><input id="imp-desmembrar-multi" type="checkbox" checked /> Desmembrar múltiplos equipamentos na mesma linha (ex.: CPU + Monitor 1 + Monitor 2)</label>
+              <label><input id="imp-provisorio-sem-pat" type="checkbox" checked /> Gerar código provisório (SEM-PAT-Serial) para itens sem patrimônio que possuem Nº de Série</label>
+              <label><input id="imp-extrair-tipo-marca" type="checkbox" checked /> Extrair Tipo e Marca automaticamente de descrições (ex.: "ThinkCentre", "Lenovo S22e-18")</label>
+              <label><input id="imp-padronizar-textos" type="checkbox" checked /> Padronizar espaços, siglas e maiúsculas/minúsculas em Setor e Responsável</label>
+              <label><input id="imp-extras-obs" type="checkbox" checked /> Guardar colunas extras em Observações (ramal, e-mail, técnico coletor)</label>
               <label><input id="importacao-atualizar" type="checkbox" checked /> Atualizar equipamentos já cadastrados (mesmo patrimônio)</label>
             </div>
           </div>
@@ -717,6 +723,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=7"></script>
+  <script type="module" src="./js/principal.js?v=8"></script>
 </body>
 </html>

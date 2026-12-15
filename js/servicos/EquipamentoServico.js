@@ -147,16 +147,64 @@ export class EquipamentoServico {
     if (!limpo) return { encontrado: false, codigo: "", equipamento: null, movimentacoes: [], conferencias: [] };
 
     const sb = obterClienteSupabase();
-    let { data, error } = await sb
+    const semEspacos = limpo.replace(/\s+/g, "");
+    let data = null;
+    let encontradoPor = "patrimonio";
+
+    // 1. Busca exata (case-insensitive) por patrimônio como digitado/lido (ex.: SGRI002233)
+    const r1 = await sb
       .from("equipamentos")
       .select(SELECT_EQUIPAMENTO)
       .ilike("patrimonio", limpo)
       .limit(1)
       .maybeSingle();
+    if (r1.error) throw new Error(traduzirErroSupabase(r1.error));
+    data = r1.data;
 
-    if (error) throw new Error(traduzirErroSupabase(error));
-    let encontradoPor = "patrimonio";
+    // 2. Busca normalizada (com ou sem espaço entre prefixo e número: "SDR 003648" <-> "SDR003648")
+    if (!data && semEspacos.toLowerCase() !== limpo.toLowerCase()) {
+      const r2 = await sb
+        .from("equipamentos")
+        .select(SELECT_EQUIPAMENTO)
+        .ilike("patrimonio", semEspacos)
+        .limit(1)
+        .maybeSingle();
+      if (r2.error) throw new Error(traduzirErroSupabase(r2.error));
+      data = r2.data;
+    }
 
+    // 3. Etiqueta antiga SDR (só números, ex.: "003648" ou "3648" -> acha "SDR003648" ou "SDR 003648")
+    if (!data && /^\d{1,8}$/.test(semEspacos)) {
+      const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
+      const candidatos = [
+        `SDR${seisDigitos}`,
+        `SDR ${seisDigitos}`,
+        `SDR${semEspacos}`,
+        `SDR ${semEspacos}`,
+      ];
+      const r3 = await sb
+        .from("equipamentos")
+        .select(SELECT_EQUIPAMENTO)
+        .or(candidatos.map((c) => `patrimonio.ilike.${c}`).join(","))
+        .limit(1)
+        .maybeSingle();
+      if (r3.error) throw new Error(traduzirErroSupabase(r3.error));
+      data = r3.data;
+
+      // Fallback genérico para qualquer prefixo terminando com aqueles 6 dígitos (ex.: SEP011244 lido como 011244)
+      if (!data) {
+        const r3b = await sb
+          .from("equipamentos")
+          .select(SELECT_EQUIPAMENTO)
+          .ilike("patrimonio", `%${seisDigitos}`)
+          .limit(1)
+          .maybeSingle();
+        if (r3b.error) throw new Error(traduzirErroSupabase(r3b.error));
+        data = r3b.data;
+      }
+    }
+
+    // 4. Fallback: busca por número de série (ex.: S/N ou Service Tag)
     if (!data) {
       const respSerie = await sb
         .from("equipamentos")

@@ -2,6 +2,7 @@ import { escaparHtml, exibirAviso, obterElemento } from "../nucleo/utilitarios.j
 
 const CAMPOS_MAPEAMENTO = [
   "patrimonio",
+  "numeroPatrimonio",
   "numeroSerie",
   "tipo",
   "marca",
@@ -14,7 +15,8 @@ const CAMPOS_MAPEAMENTO = [
 
 /**
  * Controla o Assistente Inteligente de Importação de Planilhas (Excel / CSV):
- * detecção automática de aba/cabeçalho, mapeamento visual de colunas, limpeza e prévia.
+ * detecção automática de abas/cabeçalho, desmembramento de CPU + Monitores na mesma linha,
+ * junção de Prefixo + Número, mapeamento visual, limpeza automática e prévia.
  */
 export class AssistenteImportacao {
   constructor({ estado, planilhaServico, equipamentoServico, aoConcluirImportacao }) {
@@ -23,7 +25,7 @@ export class AssistenteImportacao {
     this.equipamentoServico = equipamentoServico;
     this.aoConcluirImportacao = aoConcluirImportacao;
 
-    this.arquivoCarregado = null; // { nomeArquivo, abas, pasta }
+    this.arquivoCarregado = null;
     this.ultimaAnalise = null;
     this.ultimosDadosLimpos = null;
 
@@ -58,9 +60,10 @@ export class AssistenteImportacao {
       this._analisarAbaAtual(linha);
     });
 
-    // Qualquer mudança de mapeamento ou opção de limpeza recalcula a prévia instantaneamente
     const controlesRecalculo = [
       "imp-todas-abas",
+      "imp-desmembrar-multi",
+      "imp-provisorio-sem-pat",
       "imp-extrair-tipo-marca",
       "imp-padronizar-textos",
       "imp-extras-obs",
@@ -145,8 +148,16 @@ export class AssistenteImportacao {
     const abas = this.arquivoCarregado.abas;
     const selectAba = obterElemento("imp-aba");
     selectAba.innerHTML = abas.map((nome) => `<option value="${escaparHtml(nome)}">${escaparHtml(nome)}</option>`).join("");
-    obterElemento("grupo-imp-todas-abas").classList.toggle("oculto", abas.length <= 1);
-    obterElemento("imp-todas-abas").checked = false;
+
+    // Conta quantas abas têm conteúdo real (não resumo/vazias)
+    const abasValidas = abas.filter((nome) => !this.planilhaServico.ehAbaResumoOuVazia(this.arquivoCarregado.pasta, nome));
+    if (abasValidas.length > 0) {
+      selectAba.value = abasValidas[0];
+    }
+
+    const mostrarTodas = abas.length > 1;
+    obterElemento("grupo-imp-todas-abas").classList.toggle("oculto", !mostrarTodas);
+    obterElemento("imp-todas-abas").checked = abasValidas.length > 1;
   }
 
   _analisarAbaAtual(linhaCabecalhoManual) {
@@ -204,25 +215,38 @@ export class AssistenteImportacao {
       incluirExtrasEmObs: obterElemento("imp-extras-obs").checked,
       padronizarTextos: obterElemento("imp-padronizar-textos").checked,
       extrairTipoMarca: obterElemento("imp-extrair-tipo-marca").checked,
+      desmembrarMultiEquipamentos: obterElemento("imp-desmembrar-multi").checked,
+      gerarProvisorioSemPatrimonio: obterElemento("imp-provisorio-sem-pat").checked,
     });
     this.ultimosDadosLimpos = dados;
 
     const resumo = obterElemento("imp-resumo-previa");
-    if (mapeamento.patrimonio === "") {
+    if (mapeamento.patrimonio === "" && mapeamento.numeroSerie === "") {
       resumo.className = "alerta alerta-aviso";
       resumo.innerHTML =
-        "<strong>Atenção:</strong> nenhuma coluna de <strong>Patrimônio</strong> foi identificada automaticamente. Selecione acima qual coluna contém o código de patrimônio (ou ajuste a linha do cabeçalho).";
+        "<strong>Atenção:</strong> nenhuma coluna de <strong>Patrimônio</strong> foi identificada automaticamente. Selecione acima qual coluna contém o código (ou ajuste a linha do cabeçalho).";
     } else if (dados.registrosValidos.length === 0) {
       resumo.className = "alerta alerta-aviso";
-      resumo.innerHTML = `Foram lidas ${dados.totalLinhasLidas} linhas, mas <strong>nenhum patrimônio válido</strong> foi encontrado. Verifique a coluna de Patrimônio ou a linha do cabeçalho.`;
+      resumo.innerHTML = `Foram lidas ${dados.totalLinhasLidas} linhas, mas <strong>nenhum equipamento válido</strong> foi encontrado. Verifique a coluna de Patrimônio ou a linha do cabeçalho.`;
     } else {
       resumo.className = "alerta alerta-info";
-      resumo.innerHTML = `
-        <strong>Prévia da Limpeza:</strong>
-        <strong>${dados.registrosValidos.length.toLocaleString("pt-BR")}</strong> equipamento(s) pronto(s) para importar
-        • ${dados.duplicadasMescladas} duplicado(s) mesclado(s)
-        • ${dados.ignoradasSemPatrimonio} linha(s) sem patrimônio/total ignorada(s)
-      `;
+      const partes = [
+        `<strong>${dados.registrosValidos.length.toLocaleString("pt-BR")}</strong> equipamento(s) pronto(s)`,
+        `${dados.abasProcessadas} aba(s) lida(s)`,
+      ];
+      if (dados.equipamentosExtrasDesmembrados > 0) {
+        partes.push(`${dados.equipamentosExtrasDesmembrados} monitor(es)/extras desmembrados`);
+      }
+      if (dados.codigosProvisoriosGerados > 0) {
+        partes.push(`${dados.codigosProvisoriosGerados} código(s) provisório(s) sem patrimônio`);
+      }
+      if (dados.duplicadasMescladas > 0) {
+        partes.push(`${dados.duplicadasMescladas} duplicado(s) mesclado(s)`);
+      }
+      if (dados.ignoradasSemPatrimonio > 0) {
+        partes.push(`${dados.ignoradasSemPatrimonio} linha(s) ignorada(s)`);
+      }
+      resumo.innerHTML = `<strong>Prévia da Limpeza:</strong> ${partes.join(" • ")}`;
     }
 
     const corpo = obterElemento("imp-tabela-previa");

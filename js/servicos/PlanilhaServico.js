@@ -25,6 +25,12 @@ const APELIDOS_COLUNAS = {
   ativo: "patrimonio",
   id_ativo: "patrimonio",
 
+  // Número complementar do patrimônio (quando dividido em Patrimonio="SDR" + Numero="5839")
+  numero: "numeroPatrimonio",
+  num: "numeroPatrimonio",
+  nro: "numeroPatrimonio",
+  no: "numeroPatrimonio",
+
   // Número de Série
   numero_de_serie: "numeroSerie",
   numero_serie: "numeroSerie",
@@ -121,17 +127,53 @@ const APELIDOS_COLUNAS = {
   detalhes: "observacoes",
 };
 
+const ABAS_IGNORADAS_AUTO = new Set([
+  "contagem",
+  "resumo",
+  "totais",
+  "total",
+  "dashboard",
+  "painel",
+  "grafico",
+  "graficos",
+  "indice",
+  "capa",
+]);
+
+const ABAS_GENERICAS_SEM_TIPO = new Set([
+  "equipamento",
+  "equipamentos",
+  "planilha1",
+  "planilha2",
+  "sheet1",
+  "sheet2",
+  "dados",
+  "base",
+  "inventario",
+  "patrimonio",
+  "ativos",
+  "geral",
+  "equipamentos_limpos",
+]);
+
 const PADROES_TIPOS = [
-  [/\b(notebook|laptop|ultrabook|macbook|chromebook|thinkpad|latitude|inspiron|vostro|elitebook|probook|ideapad|vivobook|zenbook)\b/i, "Notebook"],
+  [/\b(notebook|laptop|ultrabook|macbook|chromebook|thinkpad|latitude|inspiron|vostro|elitebook|probook|ideapad|vivobook|zenbook|q470c|500p4c)\b/i, "Notebook"],
   [/\b(desktop|computador|microcomputador|cpu|pc|workstation|optiplex|thinkcentre|elitedesk|prodesk|all[\s-]*in[\s-]*one|aio|imac|mac\s*mini)\b/i, "Desktop"],
-  [/\b(monitor|tela|display)\b/i, "Monitor"],
+  [/\b(50pug\d+|smart\s*tv|televisor|\btv\b)\b/i, "TV"],
+  [/\b(monitor|tela|display|s22e|s24e|24mk)\b/i, "Monitor"],
+  [/\b(webcam|c925e|c920|rally|conn+ect)\b/i, "WebCam"],
+  [/\b(headset|fone|ahx[\s-]*3000|b05[\s-]*leather)\b/i, "Headset"],
+  [/\b(videowall|video\s*wall|controller\s*player)\b/i, "VideoWall"],
+  [/\b(projetor|eb725fi)\b/i, "Projetor"],
   [/\b(impressora|multifuncional|scanner|escaner|plotter|etiquetadora|termica|laserjet|ecotank)\b/i, "Impressora"],
   [/\b(nobreak|no[\s-]*break|ups|estabilizador)\b/i, "Nobreak"],
-  [/\b(switch|hub)\b/i, "Switch"],
-  [/\b(roteador|router|access\s*point|ap\b|mikrotik|unifi|modem|firewall)\b/i, "Roteador"],
+  [/\b(switch|catalyst|hub)\b/i, "Switch"],
+  [/\b(access\s*point|msm430|\bap\b|unifi)\b/i, "Access Point"],
+  [/\b(conversor|fiberethernet|acerlink)\b/i, "Conversor Midia"],
+  [/\b(roteador|router|mikrotik|modem|firewall)\b/i, "Roteador"],
   [/\b(servidor|server|poweredge|proliant|storage|nas|rack)\b/i, "Servidor"],
   [/\b(celular|smartphone|iphone|tablet|ipad|coletor)\b/i, "Celular/Tablet"],
-  [/\b(telefone|ramal|voip|headset|webcam|teclado|mouse|dock|docking|projetor|tv|televisor|leitor|camera|cftv)\b/i, "Periférico"],
+  [/\b(telefone|ramal|voip|teclado|mouse|dock|docking|leitor|camera|cftv)\b/i, "Periférico"],
 ];
 
 const MARCAS_CONHECIDAS = [
@@ -185,10 +227,25 @@ const MARCAS_CONHECIDAS = [
   "Fortinet",
   "Sophos",
   "Aruba",
+  "AGEM",
+  "MIGTEC",
+  "FiberEthernet",
+];
+
+const MARCAS_POR_MODELO = [
+  [/\b(thinkcentre|thinkpad|ideapad|s22e|s24e)\b/i, "Lenovo"],
+  [/\b(50pug\d+)\b/i, "Philips"],
+  [/\b(sansung|samsung|q470c|500p4c)\b/i, "Samsung"],
+  [/\b(latitude|optiplex|inspiron|vostro|poweredge)\b/i, "Dell"],
+  [/\b(elitebook|probook|elitedesk|prodesk|msm430|proliant)\b/i, "HP"],
+  [/\b(catalyst)\b/i, "Cisco"],
+  [/\b(c925e|c920|rally)\b/i, "Logitech"],
+  [/\b(eb725fi|ecotank)\b/i, "Epson"],
 ];
 
 const SIGLAS_MAIUSCULAS = new Set([
   "TI",
+  "GTI",
   "RH",
   "DP",
   "CPD",
@@ -208,6 +265,8 @@ const SIGLAS_MAIUSCULAS = new Set([
   "N1",
   "N2",
   "N3",
+  "P2",
+  "P3",
   "P&D",
   "II",
   "III",
@@ -223,6 +282,20 @@ const SIGLAS_MAIUSCULAS = new Set([
   "GO",
   "PE",
   "CE",
+  "CATI",
+  "CETESB",
+  "DETRAN",
+  "PGE",
+  "SGRI",
+  "CFB",
+  "DRADS",
+  "DCPD",
+  "CRTE",
+  "PAT",
+  "CRTE/PAT",
+  "STARTUP",
+  "SDR",
+  "SEP",
 ]);
 
 const PREPOSICOES_MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "em", "na", "no", "para", "com", "a", "o"]);
@@ -257,11 +330,69 @@ function limparCodigo(valor) {
   return texto;
 }
 
+function ehValorVazioSemantico(texto) {
+  const norm = normalizarCabecalho(texto);
+  return (
+    !norm ||
+    [
+      "sem_patrimonio",
+      "sem_sn",
+      "sem_s_n",
+      "sem_serie",
+      "sem_numero",
+      "sem_usuarios",
+      "sem_usuario",
+      "nao_possui",
+      "n_a",
+      "na",
+      "nenhum",
+      "-",
+    ].includes(norm)
+  );
+}
+
+/**
+ * Padroniza códigos de patrimônio:
+ * - Combina prefixo + número (ex.: "SDR" + "5839" -> "SDR005839")
+ * - Normaliza "SDR 003648" / "SDR005327" / "SGRI 2233" -> "SDR003648", "SDR005327", "SGRI002233"
+ */
+export function padronizarPatrimonio(valorPatrimonio, valorNumero = "") {
+  const p = limparCodigo(valorPatrimonio);
+  const n = limparCodigo(valorNumero);
+
+  const pVazio = ehValorVazioSemantico(p);
+  const nVazio = ehValorVazioSemantico(n);
+
+  if (pVazio && nVazio) return "";
+
+  let combinado = "";
+  if (!pVazio && !nVazio) {
+    // Caso clássico: Patrimonio="SDR" + Numero="5839"
+    if (/^[A-Za-z]{2,8}$/.test(p) && /^\d{1,6}$/.test(n)) {
+      return `${p.toUpperCase()}${n.padStart(6, "0")}`;
+    }
+    combinado = `${p} ${n}`.trim();
+  } else {
+    combinado = pVazio ? n : p;
+  }
+
+  // Normaliza "SDR 003648", "SDR005327", "SEP 011244", "SGRI 2233" -> "SDR003648"
+  const m = combinado.match(/^([A-Za-z]{2,8})\s*[- ]?\s*(\d{1,6})$/);
+  if (m) {
+    return `${m[1].toUpperCase()}${m[2].padStart(6, "0")}`;
+  }
+  return combinado;
+}
+
 function padronizarNomeProprio(texto) {
   const limpo = limparCelula(texto);
   if (!limpo) return "";
-  // Só reescreve capitalização se estiver tudo em maiúsculas ou tudo em minúsculas
-  const tudoMaiusculo = limpo === limpo.toUpperCase() && /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(limpo);
+
+  // Sempre corrige siglas conhecidas mesmo em textos mistos (ex.: "Detran" -> "DETRAN")
+  const upperInteiro = limpo.toUpperCase();
+  if (SIGLAS_MAIUSCULAS.has(upperInteiro)) return upperInteiro;
+
+  const tudoMaiusculo = limpo === upperInteiro && /[A-ZÁÉÍÓÚÂÊÔÃÕÇ]/.test(limpo);
   const tudoMinusculo = limpo === limpo.toLowerCase() && /[a-záéíóúâêôãõç]/.test(limpo);
   if (!tudoMaiusculo && !tudoMinusculo) return limpo;
 
@@ -278,9 +409,12 @@ function padronizarNomeProprio(texto) {
     .join(" ");
 }
 
-function normalizarStatus(valor) {
+function normalizarStatus(valor, localizacao = "") {
   const raw = normalizarCabecalho(valor);
-  if (!raw) return "Ativo";
+  if (!raw) {
+    if (normalizarCabecalho(localizacao) === "estoque") return "Em estoque";
+    return "Ativo";
+  }
   if (/baix|descart|sucat|inativ|doad|perdid|roub|furt|extrav|alien/.test(raw)) return "Baixado";
   if (/manut|defeit|quebr|consert|repar|assist|garant|avari|danif|problema/.test(raw)) return "Em manutenção";
   if (/estoq|dispon|reserv|parad|guard|almox|sem_uso|livre|novo/.test(raw)) return "Em estoque";
@@ -288,10 +422,11 @@ function normalizarStatus(valor) {
   return "Ativo";
 }
 
-function inferirTipoEMarca(textoDescricao, tipoAtual, marcaAtual) {
+function inferirTipoEMarca(textoDescricao, tipoAtual, marcaAtual, tipoPadraoAba = "") {
   let tipo = limparCelula(tipoAtual);
   let marca = limparCelula(marcaAtual);
-  const combinado = `${tipo} ${marca} ${limparCelula(textoDescricao)}`.trim();
+  const descLimpa = limparCelula(textoDescricao).replace(/\bsansung\b/gi, "Samsung");
+  const combinado = `${tipo} ${marca} ${descLimpa}`.trim();
 
   if (!tipo && combinado) {
     for (const [regex, nomeTipo] of PADROES_TIPOS) {
@@ -300,6 +435,9 @@ function inferirTipoEMarca(textoDescricao, tipoAtual, marcaAtual) {
         break;
       }
     }
+  }
+  if (!tipo && tipoPadraoAba) {
+    tipo = tipoPadraoAba;
   }
 
   if (!marca && combinado) {
@@ -312,10 +450,19 @@ function inferirTipoEMarca(textoDescricao, tipoAtual, marcaAtual) {
       }
     }
   }
+  if (!marca && combinado) {
+    for (const [regex, nomeMarca] of MARCAS_POR_MODELO) {
+      if (regex.test(combinado)) {
+        marca = nomeMarca;
+        break;
+      }
+    }
+  }
 
   return {
     tipo: tipo || "Outro",
     marca,
+    modeloLimpo: descLimpa,
   };
 }
 
@@ -330,6 +477,41 @@ function ehLinhaTotalOuCabecalhoRepetido(valoresLinha, patrimonio) {
     return true;
   }
   return false;
+}
+
+/**
+ * Detecta grupos extras de equipamentos na mesma linha, ex.:
+ * Modelo M1 / Serial M1 / Patrimonio M1 e Modelo M2 / Serial M2 / Patrimonio M2.
+ */
+function detectarGruposExtrasNaLinha(cabecalhoLinha) {
+  const gruposPorSufixo = new Map();
+
+  for (let c = 0; c < cabecalhoLinha.length; c += 1) {
+    const norm = normalizarCabecalho(cabecalhoLinha[c]);
+    if (!norm) continue;
+
+    // Captura padrões como modelo_m1, serial_m1, patrimonio_m1, monitor_1_patrimonio, etc.
+    const m = norm.match(/^(modelo|serial|numero_serie|n_serie|s_n|sn|patrimonio|plaqueta|tombo)_?(m\d+|\d+)$/);
+    if (!m) continue;
+
+    const base = m[1];
+    const sufixo = m[2];
+    if (!gruposPorSufixo.has(sufixo)) {
+      gruposPorSufixo.set(sufixo, {
+        sufixo,
+        tipoPadrao: sufixo.startsWith("m") ? "Monitor" : "",
+        modelo: null,
+        numeroSerie: null,
+        patrimonio: null,
+      });
+    }
+    const g = gruposPorSufixo.get(sufixo);
+    if (base === "modelo") g.modelo = c;
+    else if (["serial", "numero_serie", "n_serie", "s_n", "sn"].includes(base)) g.numeroSerie = c;
+    else if (["patrimonio", "plaqueta", "tombo"].includes(base)) g.patrimonio = c;
+  }
+
+  return Array.from(gruposPorSufixo.values()).filter((g) => g.patrimonio !== null);
 }
 
 function obterXlsx() {
@@ -361,23 +543,23 @@ export class PlanilhaServico {
     const XLSX = obterXlsx();
     const linhas = [
       {
-        "Patrimônio": "PAT-0001",
-        "Número de Série": "SN-5CD1234ABC",
-        Tipo: "Notebook",
-        Marca: "Dell",
-        Modelo: "Latitude 5430",
-        "Localização": "TI - Sala 102",
+        "Patrimônio": "SDR003648",
+        "Número de Série": "PE08ETQY",
+        Tipo: "Desktop",
+        Marca: "Lenovo",
+        Modelo: "ThinkCentre M75s Gen 2",
+        "Localização": "SP ÁGUAS",
         "Responsável": "Maria Silva",
         Status: "Ativo",
-        "Observações": "Carregador original incluso",
+        "Observações": "Ramal 4079",
       },
       {
-        "Patrimônio": "PAT-0002",
-        "Número de Série": "CN-0X9876-54321",
+        "Patrimônio": "SGRI002233",
+        "Número de Série": "SVA537345",
         Tipo: "Monitor",
-        Marca: "LG",
-        Modelo: "24MK430H",
-        "Localização": "Financeiro",
+        Marca: "Lenovo",
+        Modelo: "S22e-18",
+        "Localização": "SGRI",
         "Responsável": "João Souza",
         Status: "Ativo",
         "Observações": "",
@@ -538,7 +720,7 @@ export class PlanilhaServico {
   }
 
   // =========================================================================
-  // ASSISTENTE INTELIGENTE DE IMPORTAÇÃO (LIMPEZA + MAPEAMENTO + PRÉVIA)
+  // ASSISTENTE INTELIGENTE DE IMPORTAÇÃO
   // =========================================================================
 
   async carregarArquivoParaAnalise(arquivo) {
@@ -563,9 +745,13 @@ export class PlanilhaServico {
     return XLSX.utils.sheet_to_json(aba, { header: 1, defval: "", blankrows: false });
   }
 
-  /**
-   * Detecta automaticamente em qual linha está o cabeçalho real e sugere o mapeamento de colunas.
-   */
+  ehAbaResumoOuVazia(pasta, nomeAba) {
+    if (ABAS_IGNORADAS_AUTO.has(normalizarCabecalho(nomeAba))) return true;
+    const matriz = this._obterMatrizAba(pasta, nomeAba);
+    if (matriz.length < 2) return true;
+    return false;
+  }
+
   analisarAba(pasta, nomeAba, linhaCabecalhoManual = null) {
     const matriz = this._obterMatrizAba(pasta, nomeAba);
     if (matriz.length === 0) {
@@ -574,6 +760,7 @@ export class PlanilhaServico {
         linhaCabecalho: 1,
         colunasOrigem: [],
         mapeamentoSugerido: {},
+        gruposExtras: [],
         totalLinhasBrutas: 0,
       };
     }
@@ -582,7 +769,6 @@ export class PlanilhaServico {
     if (linhaCabecalhoManual !== null && linhaCabecalhoManual >= 1) {
       indiceCabecalho = Math.min(linhaCabecalhoManual - 1, matriz.length - 1);
     } else {
-      // Pontua as primeiras 25 linhas para achar o cabeçalho real (mesmo se houver títulos/linhas vazias no topo)
       let melhorPontuacao = -1;
       const limiteBusca = Math.min(25, matriz.length);
       for (let r = 0; r < limiteBusca; r += 1) {
@@ -616,9 +802,18 @@ export class PlanilhaServico {
       ...matriz.slice(indiceCabecalho + 1, indiceCabecalho + 10).map((l) => (l || []).length)
     );
 
+    const gruposExtras = detectarGruposExtrasNaLinha(linhaCab);
+    const colunasDeGruposExtras = new Set();
+    for (const g of gruposExtras) {
+      if (g.modelo !== null) colunasDeGruposExtras.add(g.modelo);
+      if (g.numeroSerie !== null) colunasDeGruposExtras.add(g.numeroSerie);
+      if (g.patrimonio !== null) colunasDeGruposExtras.add(g.patrimonio);
+    }
+
     const colunasOrigem = [];
     const mapeamentoSugerido = {
       patrimonio: "",
+      numeroPatrimonio: "",
       numeroSerie: "",
       tipo: "",
       marca: "",
@@ -633,7 +828,6 @@ export class PlanilhaServico {
     for (let c = 0; c < maxCols; c += 1) {
       const tituloBruto = limparCelula(linhaCab[c]);
       const rotulo = tituloBruto || `Coluna ${c + 1}`;
-      // Pega uma amostra do primeiro valor não vazio abaixo do cabeçalho
       let amostra = "";
       for (let r = indiceCabecalho + 1; r < Math.min(matriz.length, indiceCabecalho + 15); r += 1) {
         const val = limparCelula((matriz[r] || [])[c]);
@@ -644,9 +838,10 @@ export class PlanilhaServico {
       }
       colunasOrigem.push({ indice: c, rotulo, amostra });
 
+      if (colunasDeGruposExtras.has(c)) continue;
+
       const norm = normalizarCabecalho(tituloBruto);
       let campoDetectado = APELIDOS_COLUNAS[norm] || null;
-      // Busca parcial caso o cabeçalho seja composto (ex.: "Patrimônio TI", "Nº Série Fabricante")
       if (!campoDetectado && norm) {
         if (/patrim|plaquet|tombo|asset|etiquet/.test(norm)) campoDetectado = "patrimonio";
         else if (/serie|serial|service_tag/.test(norm)) campoDetectado = "numeroSerie";
@@ -670,13 +865,11 @@ export class PlanilhaServico {
       linhaCabecalho: indiceCabecalho + 1,
       colunasOrigem,
       mapeamentoSugerido,
+      gruposExtras,
       totalLinhasBrutas: Math.max(0, matriz.length - indiceCabecalho - 1),
     };
   }
 
-  /**
-   * Limpa, normaliza, extrai Tipo/Marca, mescla duplicados e gera prévia antes de gravar no banco.
-   */
   prepararDadosLimpos(pasta, opcoes) {
     const {
       nomeAba,
@@ -686,37 +879,79 @@ export class PlanilhaServico {
       incluirExtrasEmObs = true,
       padronizarTextos = true,
       extrairTipoMarca = true,
+      desmembrarMultiEquipamentos = true,
+      gerarProvisorioSemPatrimonio = true,
     } = opcoes;
 
-    const abasParaLer = todasAbas ? pasta.SheetNames : [nomeAba];
+    const abasCandidatas = todasAbas ? pasta.SheetNames : [nomeAba];
     const porPatrimonio = new Map();
 
     let totalLinhasLidas = 0;
-    let ignoradasVazias = 0;
     let ignoradasSemPatrimonio = 0;
     let duplicadasMescladas = 0;
+    let equipamentosExtrasDesmembrados = 0;
+    let codigosProvisoriosGerados = 0;
+    let abasProcessadas = 0;
     const avisos = [];
 
-    for (const abaAtual of abasParaLer) {
+    const registrarItem = (item) => {
+      const chave = item.patrimonio.toLowerCase();
+      const anterior = porPatrimonio.get(chave);
+      if (anterior) {
+        duplicadasMescladas += 1;
+        porPatrimonio.set(chave, {
+          patrimonio: anterior.patrimonio,
+          numeroSerie: item.numeroSerie || anterior.numeroSerie,
+          tipo: item.tipo && item.tipo !== "Outro" ? item.tipo : anterior.tipo,
+          marca: item.marca || anterior.marca,
+          modelo: item.modelo || anterior.modelo,
+          localizacao: item.localizacao || anterior.localizacao,
+          responsavel: item.responsavel || anterior.responsavel,
+          status: item.status || anterior.status,
+          observacoes: item.observacoes || anterior.observacoes,
+        });
+      } else {
+        porPatrimonio.set(chave, item);
+      }
+    };
+
+    for (const abaAtual of abasCandidatas) {
+      if (todasAbas && this.ehAbaResumoOuVazia(pasta, abaAtual)) continue;
+
       const matriz = this._obterMatrizAba(pasta, abaAtual);
-      if (matriz.length === 0) continue;
+      if (matriz.length < 2) continue;
 
       let idxCab = linhaCabecalho - 1;
       let mapaAba = mapeamento;
+      let gruposExtras = [];
 
-      // Se o usuário marcou "Todas as abas", reanalisa automaticamente o cabeçalho de abas diferentes da principal
       if (todasAbas && abaAtual !== nomeAba) {
         const analiseExtra = this.analisarAba(pasta, abaAtual, null);
+        if (analiseExtra.mapeamentoSugerido.patrimonio === "" && analiseExtra.mapeamentoSugerido.numeroSerie === "") {
+          continue;
+        }
         idxCab = analiseExtra.linhaCabecalho - 1;
         mapaAba = analiseExtra.mapeamentoSugerido;
+        gruposExtras = analiseExtra.gruposExtras;
+      } else {
+        gruposExtras = detectarGruposExtrasNaLinha(matriz[idxCab] || []);
       }
 
+      abasProcessadas += 1;
       const cabecalhoLinha = matriz[idxCab] || [];
-      const indicesMapeados = new Set(
+      const abaNorm = normalizarCabecalho(abaAtual);
+      const tipoPadraoAba = ABAS_GENERICAS_SEM_TIPO.has(abaNorm) ? "" : limparCelula(abaAtual);
+
+      const indicesConsumidos = new Set(
         Object.values(mapaAba)
           .filter((v) => v !== "" && v !== null && v !== undefined)
           .map((v) => Number(v))
       );
+      for (const g of gruposExtras) {
+        if (g.modelo !== null) indicesConsumidos.add(g.modelo);
+        if (g.numeroSerie !== null) indicesConsumidos.add(g.numeroSerie);
+        if (g.patrimonio !== null) indicesConsumidos.add(g.patrimonio);
+      }
 
       const lerCampo = (linha, campo) => {
         const idx = mapaAba[campo];
@@ -726,94 +961,128 @@ export class PlanilhaServico {
 
       for (let r = idxCab + 1; r < matriz.length; r += 1) {
         const linha = matriz[r] || [];
-        const temAlgumValor = linha.some((c) => limparCelula(c) !== "");
-        if (!temAlgumValor) {
-          ignoradasVazias += 1;
-          continue;
-        }
+        if (!linha.some((c) => limparCelula(c) !== "")) continue;
 
         totalLinhasLidas += 1;
-        const patrimonio = limparCodigo(lerCampo(linha, "patrimonio"));
-        if (!patrimonio || ehLinhaTotalOuCabecalhoRepetido(linha, patrimonio)) {
-          ignoradasSemPatrimonio += 1;
-          if (avisos.length < 15) {
-            avisos.push(`Aba "${abaAtual}", linha ${r + 1}: ignorada (sem patrimônio válido).`);
-          }
-          continue;
-        }
 
-        let numeroSerie = limparCodigo(lerCampo(linha, "numeroSerie"));
-        let tipo = limparCelula(lerCampo(linha, "tipo"));
-        let marca = limparCelula(lerCampo(linha, "marca"));
-        let modelo = limparCelula(lerCampo(linha, "modelo"));
         let localizacao = limparCelula(lerCampo(linha, "localizacao"));
         let responsavel = limparCelula(lerCampo(linha, "responsavel"));
+        if (ehValorVazioSemantico(responsavel)) responsavel = "";
         const statusBruto = limparCelula(lerCampo(linha, "status"));
-        let observacoes = limparCelula(lerCampo(linha, "observacoes"));
-
-        if (extrairTipoMarca) {
-          const inferido = inferirTipoEMarca(modelo, tipo, marca);
-          tipo = inferido.tipo;
-          marca = inferido.marca;
-        } else {
-          tipo = tipo || "Outro";
-        }
+        let obsBase = limparCelula(lerCampo(linha, "observacoes"));
 
         if (padronizarTextos) {
           localizacao = padronizarNomeProprio(localizacao);
           responsavel = padronizarNomeProprio(responsavel);
-          if (tipo === tipo.toUpperCase() || tipo === tipo.toLowerCase()) {
-            tipo = padronizarNomeProprio(tipo);
-          }
         }
 
-        const status = normalizarStatus(statusBruto);
+        const status = normalizarStatus(statusBruto, localizacao);
 
         if (incluirExtrasEmObs) {
           const extras = [];
           for (let c = 0; c < linha.length; c += 1) {
-            if (indicesMapeados.has(c)) continue;
+            if (indicesConsumidos.has(c)) continue;
             const val = limparCelula(linha[c]);
             if (!val) continue;
-            const nomeCol = limparCelula(cabecalhoLinha[c]) || `Col${c + 1}`;
-            extras.push(`${nomeCol}: ${val}`);
-          }
-          if (todasAbas && abasParaLer.length > 1) {
-            extras.push(`Aba: ${abaAtual}`);
+            const nomeCol = limparCelula(cabecalhoLinha[c]);
+            const nomeExib = !nomeCol || /^coluna\d+$/i.test(nomeCol) ? "Coletado por" : nomeCol;
+            extras.push(`${nomeExib}: ${val}`);
           }
           if (extras.length > 0) {
-            observacoes = observacoes ? `${observacoes} | ${extras.join(" | ")}` : extras.join(" | ");
+            obsBase = obsBase ? `${obsBase} | ${extras.join(" | ")}` : extras.join(" | ");
           }
         }
 
-        const chave = patrimonio.toLowerCase();
-        const anterior = porPatrimonio.get(chave);
-        if (anterior) {
-          duplicadasMescladas += 1;
-          // Mescla preservando qualquer campo preenchido
-          porPatrimonio.set(chave, {
-            patrimonio: anterior.patrimonio,
-            numeroSerie: numeroSerie || anterior.numeroSerie,
-            tipo: tipo && tipo !== "Outro" ? tipo : anterior.tipo,
-            marca: marca || anterior.marca,
-            modelo: modelo || anterior.modelo,
-            localizacao: localizacao || anterior.localizacao,
-            responsavel: responsavel || anterior.responsavel,
-            status: statusBruto ? status : anterior.status,
-            observacoes: observacoes || anterior.observacoes,
-          });
-        } else {
-          porPatrimonio.set(chave, {
-            patrimonio,
-            numeroSerie,
+        // --- 1) Equipamento Principal da Linha ---
+        let patPrincipal = padronizarPatrimonio(
+          lerCampo(linha, "patrimonio"),
+          lerCampo(linha, "numeroPatrimonio")
+        );
+        let seriePrincipal = limparCodigo(lerCampo(linha, "numeroSerie"));
+        if (ehValorVazioSemantico(seriePrincipal)) seriePrincipal = "";
+
+        const modeloBruto = limparCelula(lerCampo(linha, "modelo"));
+        const tipoBruto = limparCelula(lerCampo(linha, "tipo"));
+        const marcaBruta = limparCelula(lerCampo(linha, "marca"));
+
+        let linhaGerouAlgumItem = false;
+
+        if (!patPrincipal && gerarProvisorioSemPatrimonio && seriePrincipal) {
+          patPrincipal = `SEM-PAT-${seriePrincipal.toUpperCase()}`;
+          codigosProvisoriosGerados += 1;
+        }
+
+        if (patPrincipal && !ehLinhaTotalOuCabecalhoRepetido(linha, patPrincipal)) {
+          let tipo = tipoBruto;
+          let marca = marcaBruta;
+          let modelo = modeloBruto;
+
+          if (extrairTipoMarca) {
+            const inf = inferirTipoEMarca(modeloBruto, tipoBruto, marcaBruta, tipoPadraoAba);
+            tipo = inf.tipo;
+            marca = inf.marca;
+            modelo = inf.modeloLimpo;
+          } else {
+            tipo = tipoBruto || tipoPadraoAba || "Outro";
+          }
+
+          registrarItem({
+            patrimonio: patPrincipal,
+            numeroSerie: seriePrincipal,
             tipo: tipo || "Outro",
             marca,
             modelo,
             localizacao,
             responsavel,
             status,
-            observacoes,
+            observacoes: obsBase,
           });
+          linhaGerouAlgumItem = true;
+        }
+
+        // --- 2) Equipamentos Extras na Mesma Linha (Monitor 1, Monitor 2, etc.) ---
+        if (desmembrarMultiEquipamentos && gruposExtras.length > 0) {
+          for (const g of gruposExtras) {
+            let patExtra = padronizarPatrimonio(linha[g.patrimonio]);
+            let serieExtra = g.numeroSerie !== null ? limparCodigo(linha[g.numeroSerie]) : "";
+            if (ehValorVazioSemantico(serieExtra)) serieExtra = "";
+            const modExtraBruto = g.modelo !== null ? limparCelula(linha[g.modelo]) : "";
+
+            if (!patExtra && gerarProvisorioSemPatrimonio && serieExtra) {
+              patExtra = `SEM-PAT-${serieExtra.toUpperCase()}`;
+              codigosProvisoriosGerados += 1;
+            }
+            if (!patExtra || ehLinhaTotalOuCabecalhoRepetido(linha, patExtra)) continue;
+
+            const infExtra = extrairTipoMarca
+              ? inferirTipoEMarca(modExtraBruto, "", "", g.tipoPadrao)
+              : { tipo: g.tipoPadrao || "Monitor", marca: "", modeloLimpo: modExtraBruto };
+
+            const obsVinculo = patPrincipal
+              ? `Vinculado ao ativo ${patPrincipal}${obsBase ? ` | ${obsBase}` : ""}`
+              : obsBase;
+
+            registrarItem({
+              patrimonio: patExtra,
+              numeroSerie: serieExtra,
+              tipo: infExtra.tipo,
+              marca: infExtra.marca,
+              modelo: infExtra.modeloLimpo,
+              localizacao,
+              responsavel,
+              status,
+              observacoes: obsVinculo,
+            });
+            equipamentosExtrasDesmembrados += 1;
+            linhaGerouAlgumItem = true;
+          }
+        }
+
+        if (!linhaGerouAlgumItem) {
+          ignoradasSemPatrimonio += 1;
+          if (avisos.length < 15) {
+            avisos.push(`Aba "${abaAtual}", linha ${r + 1}: ignorada (sem patrimônio nem serial).`);
+          }
         }
       }
     }
@@ -821,18 +1090,17 @@ export class PlanilhaServico {
     const registrosValidos = Array.from(porPatrimonio.values());
     return {
       registrosValidos,
+      abasProcessadas,
       totalLinhasLidas,
-      ignoradasVazias,
       ignoradasSemPatrimonio,
       duplicadasMescladas,
+      equipamentosExtrasDesmembrados,
+      codigosProvisoriosGerados,
       avisos,
-      previa: registrosValidos.slice(0, 5),
+      previa: registrosValidos.slice(0, 8),
     };
   }
 
-  /**
-   * Grava os registros já limpos e validados em lotes de 200 (suporta 2.000+ linhas em segundos).
-   */
   async importarRegistrosPreparados(
     registrosValidos,
     { atualizarExistentes = true, nomeArquivo = "planilha.xlsx" },

@@ -12,7 +12,7 @@ const SELECT_EQUIPAMENTO = `
 function sanitizarTermoOr(texto) {
   return String(texto || "")
     .trim()
-    .replace(/[,()%*]/g, " ")
+    .replace(/["'\\,()%*]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }

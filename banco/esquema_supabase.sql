@@ -216,6 +216,8 @@ begin
   else
     perfil_inicial := 'operador';
     ativo_inicial := false;
+    -- Novos cadastros aguardando ativação ficam sem regional até o Admin vincular à sua própria regional
+    regional_padrao := null;
   end if;
 
   nome_informado := nullif(trim(coalesce(new.raw_user_meta_data ->> 'nome_completo', '')), '');
@@ -298,7 +300,7 @@ as $$
   );
 $$;
 
--- Impede que um Admin Regional promova alguém para super_admin ou mova usuários para outra regional
+-- Impede que um Admin Regional promova alguém para super_admin, altere contas de outra regional ou transfira usuários
 create or replace function public.validar_edicao_usuario()
 returns trigger
 language plpgsql
@@ -314,8 +316,11 @@ begin
     if new.perfil = 'super_admin' or old.perfil = 'super_admin' then
       raise exception 'Apenas o Super Administrador pode gerenciar contas Super Admin.';
     end if;
+    if old.regional_id is not null and old.regional_id is distinct from public.obter_regional_usuario_atual() then
+      raise exception 'Administrador Regional não pode alterar usuários de outra regional.';
+    end if;
     if new.regional_id is distinct from public.obter_regional_usuario_atual() then
-      raise exception 'Administrador Regional só pode gerenciar usuários da própria regional.';
+      raise exception 'Administrador Regional só pode vincular usuários à própria regional.';
     end if;
   end if;
   return new;
@@ -326,6 +331,71 @@ drop trigger if exists trg_validar_edicao_usuario on public.usuarios;
 create trigger trg_validar_edicao_usuario
 before update on public.usuarios
 for each row execute function public.validar_edicao_usuario();
+
+-- Integridade Multi-Regional: garante no banco que movimentações e conferências apontem apenas para equipamentos/sessões da MESMA regional
+create or replace function public.validar_regional_movimentacao()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_eq_regional bigint;
+begin
+  select regional_id into v_eq_regional from public.equipamentos where id = new.equipamento_id;
+  if v_eq_regional is null or v_eq_regional <> new.regional_id then
+    raise exception 'Violação Multi-Regional: o equipamento não pertence à regional informada.';
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validar_regional_movimentacao on public.movimentacoes;
+create trigger trg_validar_regional_movimentacao
+before insert or update on public.movimentacoes
+for each row execute function public.validar_regional_movimentacao();
+
+create or replace function public.validar_regional_item_conferencia()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_eq_regional bigint;
+  v_sessao_regional bigint;
+begin
+  select regional_id into v_eq_regional from public.equipamentos where id = new.equipamento_id;
+  if v_eq_regional is null or v_eq_regional <> new.regional_id then
+    raise exception 'Violação Multi-Regional: o equipamento não pertence à regional informada.';
+  end if;
+
+  if new.sessao_id is not null then
+    select regional_id into v_sessao_regional from public.sessoes_conferencia where id = new.sessao_id;
+    if v_sessao_regional is null or v_sessao_regional <> new.regional_id then
+      raise exception 'Violação Multi-Regional: a sessão de conferência não pertence à regional informada.';
+    end if;
+  end if;
+  return new;
+end;
+$$;
+
+drop trigger if exists trg_validar_regional_item_conferencia on public.itens_conferencia;
+create trigger trg_validar_regional_item_conferencia
+before insert or update on public.itens_conferencia
+for each row execute function public.validar_regional_item_conferencia();
+
+-- Revoga execução pública/anônima de todas as funções auxiliares internas
+revoke all on function public.usuario_esta_ativo() from public, anon;
+revoke all on function public.usuario_eh_super_admin() from public, anon;
+revoke all on function public.usuario_eh_admin() from public, anon;
+revoke all on function public.obter_regional_usuario_atual() from public, anon;
+revoke all on function public.usuario_tem_acesso_regional(bigint) from public, anon;
+grant execute on function public.usuario_esta_ativo() to authenticated;
+grant execute on function public.usuario_eh_super_admin() to authenticated;
+grant execute on function public.usuario_eh_admin() to authenticated;
+grant execute on function public.obter_regional_usuario_atual() to authenticated;
+grant execute on function public.usuario_tem_acesso_regional(bigint) to authenticated;
 
 -- RPCs públicas seguras para a tela de login
 create or replace function public.existe_usuario_cadastrado()
@@ -399,7 +469,13 @@ create policy "usuarios_edicao_admin"
   to authenticated
   using (
     public.usuario_eh_super_admin()
-    or (public.usuario_eh_admin() and (regional_id = public.obter_regional_usuario_atual() or (ativo = false and perfil = 'operador')))
+    or (
+      public.usuario_eh_admin()
+      and (
+        regional_id = public.obter_regional_usuario_atual()
+        or (regional_id is null and ativo = false and perfil = 'operador')
+      )
+    )
   )
   with check (
     public.usuario_eh_super_admin()
@@ -538,6 +614,7 @@ begin
 end;
 $$;
 
+revoke all on function public.obter_resumo_painel(bigint) from public, anon;
 grant execute on function public.obter_resumo_painel(bigint) to authenticated;
 
 drop function if exists public.resumo_sessoes_conferencia();
@@ -626,6 +703,7 @@ begin
 end;
 $$;
 
+revoke all on function public.resumo_sessoes_conferencia(bigint) from public, anon;
 grant execute on function public.resumo_sessoes_conferencia(bigint) to authenticated;
 
 -- Resumo consolidado por regional para o Painel Admin
@@ -667,6 +745,7 @@ begin
 end;
 $$;
 
+revoke all on function public.obter_resumo_admin_regionais() from public, anon;
 grant execute on function public.obter_resumo_admin_regionais() to authenticated;
 
 notify pgrst, 'reload schema';

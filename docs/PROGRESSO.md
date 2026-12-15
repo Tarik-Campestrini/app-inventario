@@ -30,6 +30,8 @@
 - [x] **Painel Admin dedicado (`TelaAdmin.js`)**: nova aba separada de `Conta`, com 4 sub-abas — **Visão Geral** (métricas por regional + botão *Abrir Regional*), **Regionais** (Super Admin cria/edita/desativa regionais e define entidade GLPI), **Usuários** (criação/edição com vínculo de regional e perfis `Operador`, `Admin Regional` e `Super Admin`) e **Manutenção** (limpeza controlada por categoria e regional com confirmação pelo nome exato da regional).
 - [x] **Padrão visual GLPI completo**: ficha de equipamento separada exatamente nas 12 informações do GLPI (incluindo `Conectividade - IP`), exportação filtrada por tipo/local e remoção do flash da tela de login ao recarregar a página.
 
+- [x] **Auditoria de Segurança Multi-Regional (v3.0.1)**: zero segredos/senhas vazados no código ou histórico Git; `REVOKE ALL FROM PUBLIC, anon` em todas as funções internas; correção de isolamento na política `usuarios_edicao_admin` (novos cadastros inativos nascem com `regional_id = null`, impedindo captura de operadores desativados de outra regional); triggers de integridade cross-tenant (`trg_validar_regional_movimentacao` e `trg_validar_regional_item_conferencia`); e reforço contra PostgREST filter injection em `EquipamentoServico.js`.
+
 ---
 
 ## Em Andamento / Próxima Ação do Usuário

@@ -2,7 +2,31 @@ import { formatarDataHora } from "../nucleo/utilitarios.js";
 import { Equipamento } from "../modelos/Equipamento.js";
 
 const APELIDOS_COLUNAS = {
-  // Patrimônio
+  // Nome / Hostname (GLPI)
+  nome: "nome",
+  hostname: "nome",
+  nome_computador: "nome",
+  nome_equipamento: "nome",
+  maquina: "nome",
+  computer: "nome",
+
+  // Entidade (GLPI)
+  entidade: "entidade",
+  entity: "entidade",
+  orgao: "entidade",
+  secretaria: "entidade",
+
+  // Rede (GLPI)
+  rede: "rede",
+  network: "rede",
+
+  // Patrimônio / Número de inventário (GLPI)
+  numero_de_inventario: "patrimonio",
+  numero_inventario: "patrimonio",
+  n_inventario: "patrimonio",
+  num_inventario: "patrimonio",
+  inventario: "patrimonio",
+  otherserial: "patrimonio",
   patrimonio: "patrimonio",
   n_patrimonio: "patrimonio",
   num_patrimonio: "patrimonio",
@@ -31,7 +55,7 @@ const APELIDOS_COLUNAS = {
   nro: "numeroPatrimonio",
   no: "numeroPatrimonio",
 
-  // Número de Série
+  // Número de Série (GLPI)
   numero_de_serie: "numeroSerie",
   numero_serie: "numeroSerie",
   n_serie: "numeroSerie",
@@ -48,7 +72,7 @@ const APELIDOS_COLUNAS = {
   st: "numeroSerie",
   imei: "numeroSerie",
 
-  // Tipo / Categoria
+  // Tipo / Categoria (GLPI)
   tipo: "tipo",
   tipo_equipamento: "tipo",
   tipo_de_equipamento: "tipo",
@@ -59,13 +83,13 @@ const APELIDOS_COLUNAS = {
   item: "tipo",
   especie: "tipo",
 
-  // Marca / Fabricante
+  // Marca / Fabricante (GLPI)
   marca: "marca",
   fabricante: "marca",
   brand: "marca",
   manufacturer: "marca",
 
-  // Modelo / Descrição
+  // Modelo / Descrição (GLPI)
   modelo: "modelo",
   model: "modelo",
   descricao: "modelo",
@@ -75,10 +99,8 @@ const APELIDOS_COLUNAS = {
   desc: "modelo",
   especificacao: "modelo",
   configuracao: "modelo",
-  nome_equipamento: "modelo",
-  hostname: "modelo",
 
-  // Localização / Setor
+  // Localização / Setor (GLPI)
   localizacao: "localizacao",
   local: "localizacao",
   local_atual: "localizacao",
@@ -97,7 +119,7 @@ const APELIDOS_COLUNAS = {
   cc: "localizacao",
   location: "localizacao",
 
-  // Responsável
+  // Responsável / Usuário (GLPI)
   responsavel: "responsavel",
   usuario: "responsavel",
   usuario_atual: "responsavel",
@@ -110,7 +132,7 @@ const APELIDOS_COLUNAS = {
   owner: "responsavel",
   alocado_para: "responsavel",
 
-  // Status
+  // Status (GLPI)
   status: "status",
   situacao: "status",
   estado: "status",
@@ -127,6 +149,8 @@ const APELIDOS_COLUNAS = {
   detalhes: "observacoes",
 };
 
+const COLUNAS_IGNORAR_EM_OBS = new Set(["ultima_atualizacao", "last_update", "data_modificacao"]);
+
 const ABAS_IGNORADAS_AUTO = new Set([
   "contagem",
   "resumo",
@@ -141,6 +165,8 @@ const ABAS_IGNORADAS_AUTO = new Set([
 ]);
 
 const ABAS_GENERICAS_SEM_TIPO = new Set([
+  "csv",
+  "glpi",
   "equipamento",
   "equipamentos",
   "planilha1",
@@ -158,6 +184,7 @@ const ABAS_GENERICAS_SEM_TIPO = new Set([
 
 const PADROES_TIPOS = [
   [/\b(notebook|laptop|ultrabook|macbook|chromebook|thinkpad|latitude|inspiron|vostro|elitebook|probook|ideapad|vivobook|zenbook|q470c|500p4c)\b/i, "Notebook"],
+  [/\b(mini\s*pc|m75q|tiny)\b/i, "Mini PC"],
   [/\b(desktop|computador|microcomputador|cpu|pc|workstation|optiplex|thinkcentre|elitedesk|prodesk|all[\s-]*in[\s-]*one|aio|imac|mac\s*mini)\b/i, "Desktop"],
   [/\b(50pug\d+|smart\s*tv|televisor|\btv\b)\b/i, "TV"],
   [/\b(monitor|tela|display|s22e|s24e|24mk)\b/i, "Monitor"],
@@ -296,6 +323,7 @@ const SIGLAS_MAIUSCULAS = new Set([
   "STARTUP",
   "SDR",
   "SEP",
+  "ERG",
 ]);
 
 const PREPOSICOES_MINUSCULAS = new Set(["de", "da", "do", "das", "dos", "e", "em", "na", "no", "para", "com", "a", "o"]);
@@ -352,9 +380,10 @@ function ehValorVazioSemantico(texto) {
 }
 
 /**
- * Padroniza códigos de patrimônio:
- * - Combina prefixo + número (ex.: "SDR" + "5839" -> "SDR005839")
- * - Normaliza "SDR 003648" / "SDR005327" / "SGRI 2233" -> "SDR003648", "SDR005327", "SGRI002233"
+ * Padroniza códigos de patrimônio preservando o padrão oficial do GLPI:
+ * - "SDR 005631" -> "SDR 005631"
+ * - "SDR 002077 SGRI 016669" -> "SDR 002077 SGRI 016669" (mantém ambas as etiquetas!)
+ * - Prefixo + Número separados ("SDR" + "5839") -> "SDR 005839"
  */
 export function padronizarPatrimonio(valorPatrimonio, valorNumero = "") {
   const p = limparCodigo(valorPatrimonio);
@@ -367,19 +396,18 @@ export function padronizarPatrimonio(valorPatrimonio, valorNumero = "") {
 
   let combinado = "";
   if (!pVazio && !nVazio) {
-    // Caso clássico: Patrimonio="SDR" + Numero="5839"
     if (/^[A-Za-z]{2,8}$/.test(p) && /^\d{1,6}$/.test(n)) {
-      return `${p.toUpperCase()}${n.padStart(6, "0")}`;
+      return `${p.toUpperCase()} ${n.padStart(6, "0")}`;
     }
     combinado = `${p} ${n}`.trim();
   } else {
     combinado = pVazio ? n : p;
   }
 
-  // Normaliza "SDR 003648", "SDR005327", "SEP 011244", "SGRI 2233" -> "SDR003648"
+  // Se for etiqueta única tipo "SDR005327" ou "SDR 5327" -> "SDR 005327" (compatível com GLPI)
   const m = combinado.match(/^([A-Za-z]{2,8})\s*[- ]?\s*(\d{1,6})$/);
   if (m) {
-    return `${m[1].toUpperCase()}${m[2].padStart(6, "0")}`;
+    return `${m[1].toUpperCase()} ${m[2].padStart(6, "0")}`;
   }
   return combinado;
 }
@@ -387,8 +415,9 @@ export function padronizarPatrimonio(valorPatrimonio, valorNumero = "") {
 function padronizarNomeProprio(texto) {
   const limpo = limparCelula(texto);
   if (!limpo) return "";
+  // Mantém hierarquias do GLPI intactas (ex.: "Escritório Regional de Governo Registro > ERG Registro - ADMINISTRACAO")
+  if (limpo.includes(">")) return limpo;
 
-  // Sempre corrige siglas conhecidas mesmo em textos mistos (ex.: "Detran" -> "DETRAN")
   const upperInteiro = limpo.toUpperCase();
   if (SIGLAS_MAIUSCULAS.has(upperInteiro)) return upperInteiro;
 
@@ -409,17 +438,36 @@ function padronizarNomeProprio(texto) {
     .join(" ");
 }
 
-function normalizarStatus(valor, localizacao = "") {
+/**
+ * Padroniza status diretamente para os valores oficiais do GLPI:
+ * 'Em Uso' | 'Validar' | 'Estoque' | 'Defeito' | 'Baixado'
+ */
+function normalizarStatusGlpi(valor, localizacao = "") {
   const raw = normalizarCabecalho(valor);
   if (!raw) {
-    if (normalizarCabecalho(localizacao) === "estoque") return "Em estoque";
-    return "Ativo";
+    if (normalizarCabecalho(localizacao) === "estoque") return "Estoque";
+    return "Em Uso";
   }
+  if (/valid|confer|pendent/.test(raw)) return "Validar";
   if (/baix|descart|sucat|inativ|doad|perdid|roub|furt|extrav|alien/.test(raw)) return "Baixado";
-  if (/manut|defeit|quebr|consert|repar|assist|garant|avari|danif|problema/.test(raw)) return "Em manutenção";
-  if (/estoq|dispon|reserv|parad|guard|almox|sem_uso|livre|novo/.test(raw)) return "Em estoque";
-  if (/ativ|uso|func|operac|ok|aloc|prod|bom|otim/.test(raw)) return "Ativo";
-  return "Ativo";
+  if (/defeit|manut|quebr|consert|repar|assist|garant|avari|danif|problema/.test(raw)) return "Defeito";
+  if (/estoq|dispon|reserv|parad|guard|almox|sem_uso|livre|novo/.test(raw)) return "Estoque";
+  if (/em_uso|ativ|uso|func|operac|ok|aloc|prod|bom|otim/.test(raw)) return "Em Uso";
+  return "Em Uso";
+}
+
+function statusParaGlpiExportacao(status) {
+  if (status === "Ativo") return "Em Uso";
+  if (status === "Em estoque") return "Estoque";
+  if (status === "Em manutenção") return "Defeito";
+  return status || "Em Uso";
+}
+
+function formatarDataGlpi(iso) {
+  const data = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(data.getTime())) return "";
+  const p = (n) => String(n).padStart(2, "0");
+  return `${p(data.getDate())}-${p(data.getMonth() + 1)}-${data.getFullYear()} ${p(data.getHours())}:${p(data.getMinutes())}`;
 }
 
 function inferirTipoEMarca(textoDescricao, tipoAtual, marcaAtual, tipoPadraoAba = "") {
@@ -469,31 +517,39 @@ function inferirTipoEMarca(textoDescricao, tipoAtual, marcaAtual, tipoPadraoAba 
 function ehLinhaTotalOuCabecalhoRepetido(valoresLinha, patrimonio) {
   const patNorm = normalizarCabecalho(patrimonio);
   if (!patNorm) return true;
-  if (["patrimonio", "codigo", "plaqueta", "tombo", "tag", "total", "subtotal", "total_geral", "resumo"].includes(patNorm)) {
+  if (
+    [
+      "patrimonio",
+      "numero_de_inventario",
+      "codigo",
+      "plaqueta",
+      "tombo",
+      "tag",
+      "total",
+      "subtotal",
+      "total_geral",
+      "resumo",
+    ].includes(patNorm)
+  ) {
     return true;
   }
   const primeiro = normalizarCabecalho(valoresLinha[0]);
-  if (/^(total|subtotal|total_geral|qtd|quantidade)/.test(primeiro) && valoresLinha.filter((v) => limparCelula(v)).length <= 3) {
+  if (
+    /^(total|subtotal|total_geral|qtd|quantidade)/.test(primeiro) &&
+    valoresLinha.filter((v) => limparCelula(v)).length <= 3
+  ) {
     return true;
   }
   return false;
 }
 
-/**
- * Detecta grupos extras de equipamentos na mesma linha, ex.:
- * Modelo M1 / Serial M1 / Patrimonio M1 e Modelo M2 / Serial M2 / Patrimonio M2.
- */
 function detectarGruposExtrasNaLinha(cabecalhoLinha) {
   const gruposPorSufixo = new Map();
-
   for (let c = 0; c < cabecalhoLinha.length; c += 1) {
     const norm = normalizarCabecalho(cabecalhoLinha[c]);
     if (!norm) continue;
-
-    // Captura padrões como modelo_m1, serial_m1, patrimonio_m1, monitor_1_patrimonio, etc.
     const m = norm.match(/^(modelo|serial|numero_serie|n_serie|s_n|sn|patrimonio|plaqueta|tombo)_?(m\d+|\d+)$/);
     if (!m) continue;
-
     const base = m[1];
     const sufixo = m[2];
     if (!gruposPorSufixo.has(sufixo)) {
@@ -510,8 +566,58 @@ function detectarGruposExtrasNaLinha(cabecalhoLinha) {
     else if (["serial", "numero_serie", "n_serie", "s_n", "sn"].includes(base)) g.numeroSerie = c;
     else if (["patrimonio", "plaqueta", "tombo"].includes(base)) g.patrimonio = c;
   }
-
   return Array.from(gruposPorSufixo.values()).filter((g) => g.patrimonio !== null);
+}
+
+/**
+ * Parser nativo de CSV UTF-8 (RFC-4180) que preserva 100% dos acentos do GLPI
+ * e detecta automaticamente delimitador ';' ou ','.
+ */
+export function parsearCsvParaMatriz(textoBruto) {
+  const texto = String(textoBruto || "").replace(/^\ufeff/, "");
+  const amostra = texto.slice(0, 4096);
+  const delimitador = (amostra.match(/;/g) || []).length >= (amostra.match(/,/g) || []).length ? ";" : ",";
+
+  const linhas = [];
+  let linhaAtual = [];
+  let celula = "";
+  let emAspas = false;
+
+  for (let i = 0; i < texto.length; i += 1) {
+    const ch = texto[i];
+    if (emAspas) {
+      if (ch === '"') {
+        if (texto[i + 1] === '"') {
+          celula += '"';
+          i += 1;
+        } else {
+          emAspas = false;
+        }
+      } else {
+        celula += ch;
+      }
+    } else if (ch === '"') {
+      emAspas = true;
+    } else if (ch === delimitador) {
+      linhaAtual.push(celula);
+      celula = "";
+    } else if (ch === "\r" || ch === "\n") {
+      if (ch === "\r" && texto[i + 1] === "\n") i += 1;
+      linhaAtual.push(celula);
+      if (linhaAtual.some((c) => c.trim() !== "")) {
+        linhas.push(linhaAtual);
+      }
+      linhaAtual = [];
+      celula = "";
+    } else {
+      celula += ch;
+    }
+  }
+  linhaAtual.push(celula);
+  if (linhaAtual.some((c) => c.trim() !== "")) {
+    linhas.push(linhaAtual);
+  }
+  return linhas;
 }
 
 function obterXlsx() {
@@ -543,63 +649,123 @@ export class PlanilhaServico {
     const XLSX = obterXlsx();
     const linhas = [
       {
-        "Patrimônio": "SDR003648",
-        "Número de Série": "PE08ETQY",
+        Nome: "WKSREGISTRO001",
+        Entidade: "SGRI > Escritório Regional Registro",
         Tipo: "Desktop",
-        Marca: "Lenovo",
+        Fabricante: "Lenovo",
         Modelo: "ThinkCentre M75s Gen 2",
-        "Localização": "SP ÁGUAS",
-        "Responsável": "Maria Silva",
-        Status: "Ativo",
-        "Observações": "Ramal 4079",
+        "Número de inventário": "SDR 005631",
+        Status: "Em Uso",
+        "Usuário": "Maria Silva",
+        "Número de serie": "PE08F3FA",
+        "Última atualização": formatarDataGlpi(new Date().toISOString()),
+        "Localização": "Escritório Regional de Governo Registro",
+        Rede: "",
       },
       {
-        "Patrimônio": "SGRI002233",
-        "Número de Série": "SVA537345",
-        Tipo: "Monitor",
-        Marca: "Lenovo",
-        Modelo: "S22e-18",
-        "Localização": "SGRI",
-        "Responsável": "João Souza",
-        Status: "Ativo",
-        "Observações": "",
+        Nome: "NBKREGISTRO001",
+        Entidade: "SGRI > Escritório Regional Registro",
+        Tipo: "Notebook",
+        Fabricante: "Lenovo",
+        Modelo: "ThinkPad E14 Gen 2",
+        "Número de inventário": "SDR 002077 SGRI 016669",
+        Status: "Validar",
+        "Usuário": "Vanessa Peres Muniz",
+        "Número de serie": "PE087EGW",
+        "Última atualização": formatarDataGlpi(new Date().toISOString()),
+        "Localização": "Escritório Regional de Governo Registro",
+        Rede: "",
       },
     ];
     const pasta = XLSX.utils.book_new();
     const aba = XLSX.utils.json_to_sheet(linhas);
-    XLSX.utils.book_append_sheet(pasta, aba, "Equipamentos");
-    XLSX.writeFile(pasta, "modelo_importacao_inventario.xlsx");
+    XLSX.utils.book_append_sheet(pasta, aba, "GLPI");
+    XLSX.writeFile(pasta, "modelo_padrao_glpi.xlsx");
+  }
+
+  /**
+   * Exporta exatamente no padrão oficial do CSV do GLPI (12 colunas, ';', UTF-8 BOM, aspas),
+   * pronto para reimportação direta no GLPI.
+   */
+  exportarGlpiCsv(equipamentos) {
+    const cabecalho = [
+      "Nome",
+      "Entidade",
+      "Tipo",
+      "Fabricante",
+      "Modelo",
+      "Número de inventário",
+      "Status",
+      "Usuário",
+      "Número de serie",
+      "Última atualização",
+      "Localização",
+      "Rede",
+    ];
+    const escaparCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const linhas = [cabecalho.map(escaparCsv).join(";")];
+
+    for (const eq of equipamentos) {
+      linhas.push(
+        [
+          eq.nome || eq.patrimonio,
+          eq.entidade || "",
+          eq.tipo || "",
+          eq.marca || "",
+          eq.modelo || "",
+          eq.patrimonio || "",
+          statusParaGlpiExportacao(eq.status),
+          eq.responsavel || "",
+          eq.numeroSerie || "",
+          formatarDataGlpi(eq.atualizadoEm || eq.ultimaConferenciaEm || eq.criadoEm),
+          eq.localizacao || "",
+          eq.rede || "",
+        ]
+          .map(escaparCsv)
+          .join(";")
+      );
+    }
+
+    const blob = new Blob(["\ufeff" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    dispararDownload(blob, `glpi_inventario_${sufixoDataArquivo()}.csv`);
   }
 
   exportarRegistrosLimposExcel(registros) {
     const XLSX = obterXlsx();
     const linhas = registros.map((r) => ({
-      "Patrimônio": r.patrimonio,
-      "Número de Série": r.numeroSerie,
+      Nome: r.nome || "",
+      Entidade: r.entidade || "",
       Tipo: r.tipo,
-      Marca: r.marca,
+      Fabricante: r.marca,
       Modelo: r.modelo,
-      "Localização": r.localizacao,
-      "Responsável": r.responsavel,
+      "Número de inventário": r.patrimonio,
       Status: r.status,
+      "Usuário": r.responsavel,
+      "Número de serie": r.numeroSerie,
+      "Localização": r.localizacao,
+      Rede: r.rede || "",
       "Observações": r.observacoes,
     }));
     const pasta = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhas), "Equipamentos_Limpos");
-    XLSX.writeFile(pasta, `planilha_limpa_inventario_${sufixoDataArquivo()}.xlsx`);
+    XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhas), "Equipamentos_GLPI");
+    XLSX.writeFile(pasta, `planilha_limpa_glpi_${sufixoDataArquivo()}.xlsx`);
   }
 
   exportarInventarioExcel(equipamentos, movimentacoes) {
     const XLSX = obterXlsx();
     const linhasEq = equipamentos.map((eq) => ({
-      "Patrimônio": eq.patrimonio,
-      "Número de Série": eq.numeroSerie,
+      Nome: eq.nome,
+      Entidade: eq.entidade,
       Tipo: eq.tipo,
-      Marca: eq.marca,
+      Fabricante: eq.marca,
       Modelo: eq.modelo,
+      "Número de inventário": eq.patrimonio,
+      Status: statusParaGlpiExportacao(eq.status),
+      "Usuário": eq.responsavel,
+      "Número de serie": eq.numeroSerie,
+      "Última atualização": formatarDataGlpi(eq.atualizadoEm || eq.criadoEm),
       "Localização": eq.localizacao,
-      "Responsável": eq.responsavel,
-      Status: eq.status,
+      Rede: eq.rede,
       "Observações": eq.observacoes,
       "Última Conferência":
         eq.ultimaConferenciaStatus === "ok"
@@ -629,48 +795,7 @@ export class PlanilhaServico {
   }
 
   exportarInventarioCsv(equipamentos) {
-    const cabecalho = [
-      "Patrimônio",
-      "Número de Série",
-      "Tipo",
-      "Marca",
-      "Modelo",
-      "Localização",
-      "Responsável",
-      "Status",
-      "Observações",
-      "Última Conferência",
-      "Data Conferência",
-    ];
-    const escaparCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const linhas = [cabecalho.map(escaparCsv).join(";")];
-    for (const eq of equipamentos) {
-      const conf =
-        eq.ultimaConferenciaStatus === "ok"
-          ? "OK"
-          : eq.ultimaConferenciaStatus === "divergente"
-          ? "Divergente"
-          : "";
-      linhas.push(
-        [
-          eq.patrimonio,
-          eq.numeroSerie,
-          eq.tipo,
-          eq.marca,
-          eq.modelo,
-          eq.localizacao,
-          eq.responsavel,
-          eq.status,
-          eq.observacoes,
-          conf,
-          eq.ultimaConferenciaEm ? formatarDataHora(eq.ultimaConferenciaEm) : "",
-        ]
-          .map(escaparCsv)
-          .join(";")
-      );
-    }
-    const blob = new Blob(["\ufeff" + linhas.join("\r\n")], { type: "text/csv;charset=utf-8;" });
-    dispararDownload(blob, `inventario_ti_${sufixoDataArquivo()}.csv`);
+    this.exportarGlpiCsv(equipamentos);
   }
 
   exportarRelatorioConferenciaExcel(detalhe) {
@@ -683,7 +808,8 @@ export class PlanilhaServico {
       vistos.add(eq.id);
       const item = mapaConf.get(eq.id);
       linhas.push({
-        "Patrimônio": eq.patrimonio,
+        Nome: eq.nome,
+        "Número de inventário": eq.patrimonio,
         "Nº Série (Cadastrado)": eq.numeroSerie,
         Tipo: eq.tipo,
         "Marca/Modelo": [eq.marca, eq.modelo].filter(Boolean).join(" "),
@@ -700,7 +826,8 @@ export class PlanilhaServico {
     for (const item of detalhe.conferidos) {
       if (vistos.has(item.equipamentoId)) continue;
       linhas.push({
-        "Patrimônio": item.patrimonio,
+        Nome: "",
+        "Número de inventário": item.patrimonio,
         "Nº Série (Cadastrado)": item.numeroSerieCadastrado,
         Tipo: "",
         "Marca/Modelo": item.equipamentoResumo,
@@ -720,12 +847,28 @@ export class PlanilhaServico {
   }
 
   // =========================================================================
-  // ASSISTENTE INTELIGENTE DE IMPORTAÇÃO
+  // ASSISTENTE INTELIGENTE DE IMPORTAÇÃO (GLPI CSV + EXCEL)
   // =========================================================================
 
   async carregarArquivoParaAnalise(arquivo) {
-    const XLSX = obterXlsx();
     const buffer = await arquivo.arrayBuffer();
+    const ehCsv = arquivo.name.toLowerCase().endsWith(".csv");
+
+    if (ehCsv) {
+      let texto = new TextDecoder("utf-8").decode(buffer);
+      // Fallback Windows-1252 caso um CSV antigo venha em ANSI sem UTF-8
+      if (texto.includes("\ufffd")) {
+        texto = new TextDecoder("windows-1252").decode(buffer);
+      }
+      const matriz = parsearCsvParaMatriz(texto);
+      return {
+        nomeArquivo: arquivo.name,
+        abas: ["CSV"],
+        pasta: { SheetNames: ["CSV"], _matrizesCsv: { CSV: matriz } },
+      };
+    }
+
+    const XLSX = obterXlsx();
     const pasta = XLSX.read(buffer, { type: "array", raw: false });
     const abas = pasta.SheetNames || [];
     if (abas.length === 0) {
@@ -739,6 +882,9 @@ export class PlanilhaServico {
   }
 
   _obterMatrizAba(pasta, nomeAba) {
+    if (pasta._matrizesCsv && pasta._matrizesCsv[nomeAba]) {
+      return pasta._matrizesCsv[nomeAba];
+    }
     const XLSX = obterXlsx();
     const aba = pasta.Sheets[nomeAba];
     if (!aba) return [];
@@ -748,8 +894,7 @@ export class PlanilhaServico {
   ehAbaResumoOuVazia(pasta, nomeAba) {
     if (ABAS_IGNORADAS_AUTO.has(normalizarCabecalho(nomeAba))) return true;
     const matriz = this._obterMatrizAba(pasta, nomeAba);
-    if (matriz.length < 2) return true;
-    return false;
+    return matriz.length < 2;
   }
 
   analisarAba(pasta, nomeAba, linhaCabecalhoManual = null) {
@@ -812,6 +957,8 @@ export class PlanilhaServico {
 
     const colunasOrigem = [];
     const mapeamentoSugerido = {
+      nome: "",
+      entidade: "",
       patrimonio: "",
       numeroPatrimonio: "",
       numeroSerie: "",
@@ -821,6 +968,7 @@ export class PlanilhaServico {
       localizacao: "",
       responsavel: "",
       status: "",
+      rede: "",
       observacoes: "",
     };
 
@@ -843,14 +991,16 @@ export class PlanilhaServico {
       const norm = normalizarCabecalho(tituloBruto);
       let campoDetectado = APELIDOS_COLUNAS[norm] || null;
       if (!campoDetectado && norm) {
-        if (/patrim|plaquet|tombo|asset|etiquet/.test(norm)) campoDetectado = "patrimonio";
+        if (/inventar|patrim|plaquet|tombo|asset|etiquet/.test(norm)) campoDetectado = "patrimonio";
         else if (/serie|serial|service_tag/.test(norm)) campoDetectado = "numeroSerie";
         else if (/local|setor|sala|depto|depart|unid|filial|andar/.test(norm)) campoDetectado = "localizacao";
         else if (/respons|colab|usuar|func|portad/.test(norm)) campoDetectado = "responsavel";
         else if (/marca|fabric/.test(norm)) campoDetectado = "marca";
-        else if (/model|desc|especif|equip/.test(norm) && !usados.has("modelo")) campoDetectado = "modelo";
+        else if (/model|desc|especif/.test(norm) && !usados.has("modelo")) campoDetectado = "modelo";
         else if (/tipo|categ|class/.test(norm)) campoDetectado = "tipo";
         else if (/status|situac|estado/.test(norm)) campoDetectado = "status";
+        else if (/entidad/.test(norm)) campoDetectado = "entidade";
+        else if (/rede|network/.test(norm)) campoDetectado = "rede";
         else if (/obs|nota|coment/.test(norm)) campoDetectado = "observacoes";
       }
 
@@ -900,6 +1050,8 @@ export class PlanilhaServico {
       if (anterior) {
         duplicadasMescladas += 1;
         porPatrimonio.set(chave, {
+          nome: item.nome || anterior.nome,
+          entidade: item.entidade || anterior.entidade,
           patrimonio: anterior.patrimonio,
           numeroSerie: item.numeroSerie || anterior.numeroSerie,
           tipo: item.tipo && item.tipo !== "Outro" ? item.tipo : anterior.tipo,
@@ -908,6 +1060,7 @@ export class PlanilhaServico {
           localizacao: item.localizacao || anterior.localizacao,
           responsavel: item.responsavel || anterior.responsavel,
           status: item.status || anterior.status,
+          rede: item.rede || anterior.rede,
           observacoes: item.observacoes || anterior.observacoes,
         });
       } else {
@@ -965,6 +1118,9 @@ export class PlanilhaServico {
 
         totalLinhasLidas += 1;
 
+        const nomeGlpi = limparCelula(lerCampo(linha, "nome"));
+        const entidadeGlpi = limparCelula(lerCampo(linha, "entidade"));
+        const redeGlpi = limparCelula(lerCampo(linha, "rede"));
         let localizacao = limparCelula(lerCampo(linha, "localizacao"));
         let responsavel = limparCelula(lerCampo(linha, "responsavel"));
         if (ehValorVazioSemantico(responsavel)) responsavel = "";
@@ -976,15 +1132,16 @@ export class PlanilhaServico {
           responsavel = padronizarNomeProprio(responsavel);
         }
 
-        const status = normalizarStatus(statusBruto, localizacao);
+        const status = normalizarStatusGlpi(statusBruto, localizacao);
 
         if (incluirExtrasEmObs) {
           const extras = [];
           for (let c = 0; c < linha.length; c += 1) {
             if (indicesConsumidos.has(c)) continue;
+            const nomeCol = limparCelula(cabecalhoLinha[c]);
+            if (COLUNAS_IGNORAR_EM_OBS.has(normalizarCabecalho(nomeCol))) continue;
             const val = limparCelula(linha[c]);
             if (!val) continue;
-            const nomeCol = limparCelula(cabecalhoLinha[c]);
             const nomeExib = !nomeCol || /^coluna\d+$/i.test(nomeCol) ? "Coletado por" : nomeCol;
             extras.push(`${nomeExib}: ${val}`);
           }
@@ -1027,6 +1184,8 @@ export class PlanilhaServico {
           }
 
           registrarItem({
+            nome: nomeGlpi,
+            entidade: entidadeGlpi,
             patrimonio: patPrincipal,
             numeroSerie: seriePrincipal,
             tipo: tipo || "Outro",
@@ -1035,6 +1194,7 @@ export class PlanilhaServico {
             localizacao,
             responsavel,
             status,
+            rede: redeGlpi,
             observacoes: obsBase,
           });
           linhaGerouAlgumItem = true;
@@ -1063,6 +1223,8 @@ export class PlanilhaServico {
               : obsBase;
 
             registrarItem({
+              nome: "",
+              entidade: entidadeGlpi,
               patrimonio: patExtra,
               numeroSerie: serieExtra,
               tipo: infExtra.tipo,
@@ -1071,6 +1233,7 @@ export class PlanilhaServico {
               localizacao,
               responsavel,
               status,
+              rede: redeGlpi,
               observacoes: obsVinculo,
             });
             equipamentosExtrasDesmembrados += 1;
@@ -1103,7 +1266,7 @@ export class PlanilhaServico {
 
   async importarRegistrosPreparados(
     registrosValidos,
-    { atualizarExistentes = true, nomeArquivo = "planilha.xlsx" },
+    { atualizarExistentes = true, nomeArquivo = "planilha.csv" },
     equipamentoServico,
     usuarioId,
     aoProgresso = null
@@ -1168,6 +1331,8 @@ export class PlanilhaServico {
       await Promise.all(
         grupo.map(async ({ atual, registro }) => {
           const novoModelo = new Equipamento({
+            nome: registro.nome || atual.nome,
+            entidade: registro.entidade || atual.entidade,
             patrimonio: atual.patrimonio,
             numeroSerie: registro.numeroSerie || atual.numeroSerie,
             tipo: registro.tipo && registro.tipo !== "Outro" ? registro.tipo : atual.tipo,
@@ -1176,6 +1341,7 @@ export class PlanilhaServico {
             localizacao: registro.localizacao || atual.localizacao,
             responsavel: registro.responsavel || atual.responsavel,
             status: registro.status || atual.status,
+            rede: registro.rede || atual.rede,
             observacoes: registro.observacoes || atual.observacoes,
           });
           try {

@@ -126,6 +126,8 @@ export class TelaEquipamentos {
       e.preventDefault();
       const idTexto = obterElemento("eq-id").value;
       const dados = {
+        nome: obterElemento("eq-nome").value.trim(),
+        entidade: obterElemento("eq-entidade").value.trim(),
         patrimonio: obterElemento("eq-patrimonio").value.trim(),
         numeroSerie: obterElemento("eq-serie").value.trim(),
         tipo: obterElemento("eq-tipo").value.trim(),
@@ -134,6 +136,7 @@ export class TelaEquipamentos {
         localizacao: obterElemento("eq-localizacao").value.trim(),
         responsavel: obterElemento("eq-responsavel").value.trim(),
         status: obterElemento("eq-status").value,
+        rede: obterElemento("eq-rede").value.trim(),
         observacoes: obterElemento("eq-obs").value.trim(),
       };
       const motivo = obterElemento("eq-motivo").value.trim();
@@ -222,6 +225,22 @@ export class TelaEquipamentos {
       }
     });
 
+    obterElemento("btn-exportar-glpi").addEventListener("click", async () => {
+      const btn = obterElemento("btn-exportar-glpi");
+      btn.disabled = true;
+      btn.textContent = "Gerando CSV GLPI...";
+      try {
+        const eqs = await this.equipamentoServico.listarTodosEquipamentos();
+        this.planilhaServico.exportarGlpiCsv(eqs);
+        exibirAviso(`CSV padrão GLPI gerado com ${eqs.length} equipamentos!`, "sucesso");
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Baixar CSV Padrão GLPI (.csv)";
+      }
+    });
+
     obterElemento("btn-exportar-csv").addEventListener("click", async () => {
       const btn = obterElemento("btn-exportar-csv");
       btn.disabled = true;
@@ -288,6 +307,7 @@ export class TelaEquipamentos {
           <div class="item-equipamento-topo">
             <div>
               <span class="etiqueta-patrimonio" style="font-size: 0.9rem;">${escaparHtml(eq.patrimonio)}</span>
+              ${eq.nome ? `<span class="selo selo-neutro mono" style="margin-left: 6px;">${escaparHtml(eq.nome)}</span>` : ""}
               <span class="item-equipamento-titulo" style="margin-left: 8px;">${escaparHtml(eq.resumo)}</span>
             </div>
             <div style="display: flex; gap: 5px; flex-wrap: wrap;">
@@ -319,14 +339,17 @@ export class TelaEquipamentos {
     obterElemento("eq-modal-titulo").textContent = eq
       ? `Editar Patrimônio ${eq.patrimonio}`
       : "Cadastrar Equipamento";
+    obterElemento("eq-nome").value = eq ? eq.nome : "";
+    obterElemento("eq-entidade").value = eq ? eq.entidade : "";
     obterElemento("eq-patrimonio").value = eq ? eq.patrimonio : patrimonioInicial;
     obterElemento("eq-serie").value = eq ? eq.numeroSerie : "";
-    obterElemento("eq-tipo").value = eq ? eq.tipo : "Notebook";
+    obterElemento("eq-tipo").value = eq ? eq.tipo : "Desktop";
     obterElemento("eq-marca").value = eq ? eq.marca : "";
     obterElemento("eq-modelo").value = eq ? eq.modelo : "";
     obterElemento("eq-localizacao").value = eq ? eq.localizacao : "";
     obterElemento("eq-responsavel").value = eq ? eq.responsavel : "";
-    obterElemento("eq-status").value = eq ? eq.status : "Ativo";
+    obterElemento("eq-status").value = eq ? eq.status : "Em Uso";
+    obterElemento("eq-rede").value = eq ? eq.rede : "";
     obterElemento("eq-obs").value = eq ? eq.observacoes : "";
     obterElemento("eq-local-original").value = eq ? eq.localizacao : "";
     obterElemento("eq-resp-original").value = eq ? eq.responsavel : "";

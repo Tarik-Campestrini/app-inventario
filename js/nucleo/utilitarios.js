@@ -60,9 +60,10 @@ export function tocarSomLeitura() {
 }
 
 export function seloStatusEquipamento(status) {
-  if (status === "Ativo") return `<span class="selo selo-ok">Ativo</span>`;
-  if (status === "Em manutenção") return `<span class="selo selo-alerta">Em manutenção</span>`;
-  if (status === "Em estoque") return `<span class="selo selo-info">Em estoque</span>`;
+  if (status === "Em Uso" || status === "Ativo") return `<span class="selo selo-ok">${escaparHtml(status)}</span>`;
+  if (status === "Validar") return `<span class="selo selo-alerta">Validar</span>`;
+  if (status === "Estoque" || status === "Em estoque") return `<span class="selo selo-info">${escaparHtml(status)}</span>`;
+  if (status === "Defeito" || status === "Em manutenção") return `<span class="selo selo-perigo">${escaparHtml(status)}</span>`;
   if (status === "Baixado") return `<span class="selo selo-perigo">Baixado</span>`;
   return `<span class="selo selo-neutro">${escaparHtml(status || "—")}</span>`;
 }

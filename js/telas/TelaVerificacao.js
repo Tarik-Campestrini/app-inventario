@@ -210,6 +210,7 @@ export class TelaVerificacao {
         <div class="verificacao-cabecalho">
           <div>
             <span class="etiqueta-patrimonio">${escaparHtml(eq.patrimonio)}</span>
+            ${eq.nome ? `<span class="selo selo-neutro mono" style="margin-left: 6px;">${escaparHtml(eq.nome)}</span>` : ""}
             <h3 style="margin-top: 8px;">${escaparHtml(eq.resumo)}</h3>
             <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
               ${seloStatusEquipamento(eq.status)}
@@ -234,9 +235,14 @@ export class TelaVerificacao {
             <strong>${escaparHtml(eq.localizacao || "Não informada")}</strong>
           </div>
           <div class="bloco-info">
-            <span>Responsável</span>
+            <span>Usuário / Responsável</span>
             <strong>${escaparHtml(eq.responsavel || "Não informado")}</strong>
           </div>
+          ${
+            eq.entidade
+              ? `<div class="bloco-info"><span>Entidade (GLPI)</span><strong>${escaparHtml(eq.entidade)}</strong></div>`
+              : ""
+          }
           <div class="bloco-info">
             <span>Última Conferência</span>
             <strong>${eq.ultimaConferenciaEm ? formatarDataHora(eq.ultimaConferenciaEm) : "Nunca conferido"}</strong>

@@ -101,6 +101,7 @@ export class EquipamentoServico {
       const padrao = `%${termo}%`;
       consulta = consulta.or(
         [
+          `nome.ilike.${padrao}`,
           `patrimonio.ilike.${padrao}`,
           `numero_serie.ilike.${padrao}`,
           `tipo.ilike.${padrao}`,
@@ -151,7 +152,7 @@ export class EquipamentoServico {
     let data = null;
     let encontradoPor = "patrimonio";
 
-    // 1. Busca exata (case-insensitive) por patrimônio como digitado/lido (ex.: SGRI002233)
+    // 1. Busca exata (case-insensitive) por patrimônio
     const r1 = await sb
       .from("equipamentos")
       .select(SELECT_EQUIPAMENTO)
@@ -161,26 +162,38 @@ export class EquipamentoServico {
     if (r1.error) throw new Error(traduzirErroSupabase(r1.error));
     data = r1.data;
 
-    // 2. Busca normalizada (com ou sem espaço entre prefixo e número: "SDR 003648" <-> "SDR003648")
-    if (!data && semEspacos.toLowerCase() !== limpo.toLowerCase()) {
-      const r2 = await sb
-        .from("equipamentos")
-        .select(SELECT_EQUIPAMENTO)
-        .ilike("patrimonio", semEspacos)
-        .limit(1)
-        .maybeSingle();
-      if (r2.error) throw new Error(traduzirErroSupabase(r2.error));
-      data = r2.data;
+    // 2. Etiqueta com prefixo + número (ex.: "SGRI016669" <-> "SGRI 016669", inclusive em patrimônio duplo "SDR 002077 SGRI 016669")
+    if (!data) {
+      const mPref = semEspacos.match(/^([A-Za-z]{2,8})[- ]?(\d{1,8})$/);
+      if (mPref) {
+        const pref = mPref[1].toUpperCase();
+        const digitos = mPref[2];
+        const seis = digitos.replace(/^0+/, "").padStart(6, "0");
+        const padroes = [
+          `%${pref} ${seis}%`,
+          `%${pref}${seis}%`,
+          `%${pref} ${digitos}%`,
+          `%${pref}${digitos}%`,
+        ];
+        const r2 = await sb
+          .from("equipamentos")
+          .select(SELECT_EQUIPAMENTO)
+          .or(padroes.map((p) => `patrimonio.ilike.${p}`).join(","))
+          .limit(1)
+          .maybeSingle();
+        if (r2.error) throw new Error(traduzirErroSupabase(r2.error));
+        data = r2.data;
+      }
     }
 
-    // 3. Etiqueta antiga SDR (só números, ex.: "003648" ou "3648" -> acha "SDR003648" ou "SDR 003648")
+    // 3. Etiqueta antiga SDR (só números, ex.: "002077" ou "2077" -> acha "SDR 002077" ou "SDR 002077 SGRI 016669")
     if (!data && /^\d{1,8}$/.test(semEspacos)) {
       const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
       const candidatos = [
-        `SDR${seisDigitos}`,
-        `SDR ${seisDigitos}`,
-        `SDR${semEspacos}`,
-        `SDR ${semEspacos}`,
+        `%SDR ${seisDigitos}%`,
+        `%SDR${seisDigitos}%`,
+        `%SDR ${semEspacos}%`,
+        `%SDR${semEspacos}%`,
       ];
       const r3 = await sb
         .from("equipamentos")
@@ -191,12 +204,11 @@ export class EquipamentoServico {
       if (r3.error) throw new Error(traduzirErroSupabase(r3.error));
       data = r3.data;
 
-      // Fallback genérico para qualquer prefixo terminando com aqueles 6 dígitos (ex.: SEP011244 lido como 011244)
       if (!data) {
         const r3b = await sb
           .from("equipamentos")
           .select(SELECT_EQUIPAMENTO)
-          .ilike("patrimonio", `%${seisDigitos}`)
+          .ilike("patrimonio", `%${seisDigitos}%`)
           .limit(1)
           .maybeSingle();
         if (r3b.error) throw new Error(traduzirErroSupabase(r3b.error));
@@ -204,7 +216,22 @@ export class EquipamentoServico {
       }
     }
 
-    // 4. Fallback: busca por número de série (ex.: S/N ou Service Tag)
+    // 4. Busca por Hostname / Nome GLPI (ex.: WKSREGISTRO002, NBKREGISTRO001)
+    if (!data) {
+      const rNome = await sb
+        .from("equipamentos")
+        .select(SELECT_EQUIPAMENTO)
+        .ilike("nome", limpo)
+        .limit(1)
+        .maybeSingle();
+      if (rNome.error) throw new Error(traduzirErroSupabase(rNome.error));
+      if (rNome.data) {
+        data = rNome.data;
+        encontradoPor = "nome";
+      }
+    }
+
+    // 5. Fallback: busca por número de série (ex.: PE087EGW)
     if (!data) {
       const respSerie = await sb
         .from("equipamentos")

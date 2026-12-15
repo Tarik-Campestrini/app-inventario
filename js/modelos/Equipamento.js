@@ -1,6 +1,8 @@
 export class Equipamento {
   constructor(dados = {}) {
     this.id = dados.id ?? null;
+    this.nome = String(dados.nome ?? "").trim();
+    this.entidade = String(dados.entidade ?? "").trim();
     this.patrimonio = String(dados.patrimonio ?? "").trim();
     this.numeroSerie = String(dados.numero_serie ?? dados.numeroSerie ?? "").trim();
     this.tipo = String(dados.tipo ?? "Outro").trim() || "Outro";
@@ -8,7 +10,8 @@ export class Equipamento {
     this.modelo = String(dados.modelo ?? "").trim();
     this.localizacao = String(dados.localizacao ?? "").trim();
     this.responsavel = String(dados.responsavel ?? "").trim();
-    this.status = String(dados.status ?? "Ativo").trim() || "Ativo";
+    this.status = String(dados.status ?? "Em Uso").trim() || "Em Uso";
+    this.rede = String(dados.rede ?? "").trim();
     this.observacoes = String(dados.observacoes ?? "").trim();
 
     this.ultimaConferenciaEm = dados.ultima_conferencia_em ?? dados.ultimaConferenciaEm ?? null;
@@ -28,6 +31,8 @@ export class Equipamento {
 
   paraBanco() {
     return {
+      nome: this.nome,
+      entidade: this.entidade,
       patrimonio: this.patrimonio,
       numero_serie: this.numeroSerie,
       tipo: this.tipo,
@@ -36,6 +41,7 @@ export class Equipamento {
       localizacao: this.localizacao,
       responsavel: this.responsavel,
       status: this.status,
+      rede: this.rede,
       observacoes: this.observacoes,
     };
   }

@@ -1,6 +1,8 @@
 import { escaparHtml, exibirAviso, obterElemento } from "../nucleo/utilitarios.js";
 
 const CAMPOS_MAPEAMENTO = [
+  "nome",
+  "entidade",
   "patrimonio",
   "numeroPatrimonio",
   "numeroSerie",
@@ -10,6 +12,7 @@ const CAMPOS_MAPEAMENTO = [
   "localizacao",
   "responsavel",
   "status",
+  "rede",
   "observacoes",
 ];
 
@@ -251,12 +254,13 @@ export class AssistenteImportacao {
 
     const corpo = obterElemento("imp-tabela-previa");
     if (dados.previa.length === 0) {
-      corpo.innerHTML = `<tr><td colspan="7" style="text-align:center; color:#64748b; padding:14px;">Sem registros válidos na prévia.</td></tr>`;
+      corpo.innerHTML = `<tr><td colspan="8" style="text-align:center; color:#64748b; padding:14px;">Sem registros válidos na prévia.</td></tr>`;
     } else {
       corpo.innerHTML = dados.previa
         .map(
           (r) => `
         <tr>
+          <td class="mono">${escaparHtml(r.nome || "—")}</td>
           <td class="mono"><strong>${escaparHtml(r.patrimonio)}</strong></td>
           <td class="mono">${escaparHtml(r.numeroSerie || "—")}</td>
           <td>${escaparHtml(r.tipo)}</td>

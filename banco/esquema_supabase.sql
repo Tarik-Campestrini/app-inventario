@@ -17,6 +17,8 @@ create table if not exists public.usuarios (
 
 create table if not exists public.equipamentos (
   id bigint generated always as identity primary key,
+  nome text not null default '',
+  entidade text not null default '',
   patrimonio text not null,
   numero_serie text not null default '',
   tipo text not null default 'Outro',
@@ -24,7 +26,10 @@ create table if not exists public.equipamentos (
   modelo text not null default '',
   localizacao text not null default '',
   responsavel text not null default '',
-  status text not null default 'Ativo' check (status in ('Ativo', 'Em manutenção', 'Em estoque', 'Baixado')),
+  status text not null default 'Em Uso' check (
+    status in ('Em Uso', 'Validar', 'Estoque', 'Defeito', 'Baixado', 'Ativo', 'Em manutenção', 'Em estoque')
+  ),
+  rede text not null default '',
   observacoes text not null default '',
   ultima_conferencia_em timestamptz,
   ultima_conferencia_status text check (ultima_conferencia_status in ('ok', 'divergente') or ultima_conferencia_status is null),
@@ -34,8 +39,19 @@ create table if not exists public.equipamentos (
   atualizado_em timestamptz not null default now()
 );
 
+-- Migração segura caso a tabela equipamentos já exista de versão anterior
+alter table public.equipamentos add column if not exists nome text not null default '';
+alter table public.equipamentos add column if not exists entidade text not null default '';
+alter table public.equipamentos add column if not exists rede text not null default '';
+alter table public.equipamentos drop constraint if exists equipamentos_status_check;
+alter table public.equipamentos add constraint equipamentos_status_check check (
+  status in ('Em Uso', 'Validar', 'Estoque', 'Defeito', 'Baixado', 'Ativo', 'Em manutenção', 'Em estoque')
+);
+
 create unique index if not exists idx_equipamentos_patrimonio_unico
   on public.equipamentos (lower(patrimonio));
+create index if not exists idx_equipamentos_nome
+  on public.equipamentos (lower(nome));
 create index if not exists idx_equipamentos_numero_serie
   on public.equipamentos (lower(numero_serie));
 create index if not exists idx_equipamentos_localizacao

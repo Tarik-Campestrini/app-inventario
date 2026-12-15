@@ -10,10 +10,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=13" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=13" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=13" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=13" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=14" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=14" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=14" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=14" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -58,8 +58,14 @@
       <!-- Bloco de Login / Primeiro Acesso -->
       <div id="bloco-form-login">
         <form id="form-login">
+          <div class="grupo-campo" id="grupo-login-regional">
+            <label for="login-regional">Regional</label>
+            <select id="login-regional" class="campo" required>
+              <option value="">Carregando regionais...</option>
+            </select>
+          </div>
           <div class="grupo-campo oculto" id="grupo-nome-primeiro-acesso">
-            <label for="login-nome-primeiro">Nome Completo (Administrador Inicial)</label>
+            <label for="login-nome-primeiro">Nome Completo (Super Administrador Inicial)</label>
             <input id="login-nome-primeiro" class="campo" type="text" placeholder="Ex: Tarik Campestrini" />
           </div>
           <div class="grupo-campo">
@@ -88,15 +94,22 @@
   <!-- ESTRUTURA PRINCIPAL DO APP -->
   <div id="estrutura-app" class="estrutura-app oculto">
     <header class="barra-topo">
-      <div class="barra-topo-marca">
-        <img src="./imagens/icone.svg" alt="" />
-        <span>PatrimônioTI</span>
+      <div class="barra-topo-esquerda">
+        <div class="barra-topo-marca">
+          <img src="./imagens/icone.svg" alt="" />
+          <span>PatrimônioTI</span>
+        </div>
+        <div class="barra-topo-regional">
+          <select id="seletor-regional-topo" class="seletor-regional-topo oculto" aria-label="Selecionar Regional"></select>
+          <span id="etiqueta-regional-topo" class="etiqueta-regional-topo oculto"></span>
+        </div>
       </div>
       <nav class="nav-desktop" id="nav-desktop">
         <button data-aba="verificacao" class="ativo">Ler / Verificar</button>
         <button data-aba="equipamentos">Equipamentos</button>
         <button data-aba="conferencia">Conferência</button>
         <button data-aba="movimentacoes">Movimentações</button>
+        <button data-aba="admin" class="oculto">Admin</button>
         <button data-aba="conta">Conta</button>
       </nav>
       <div class="barra-topo-usuario" id="barra-topo-usuario"></div>
@@ -262,7 +275,104 @@
         </div>
       </section>
 
-      <!-- ABA 5: CONTA E USUÁRIOS -->
+      <!-- ABA 5: PAINEL ADMIN (SUPER ADMIN / ADMIN REGIONAL) -->
+      <section id="aba-admin" class="visao-aba oculto">
+        <div class="cartao">
+          <div class="cartao-cabecalho">
+            <h2 class="cartao-titulo">Painel Administrativo</h2>
+          </div>
+          <div class="sub-abas" id="sub-abas-admin">
+            <button type="button" data-admin-subaba="visao-geral" class="ativo">Visão Geral</button>
+            <button type="button" data-admin-subaba="regionais" class="oculto">Regionais</button>
+            <button type="button" data-admin-subaba="usuarios">Usuários</button>
+            <button type="button" data-admin-subaba="manutencao">Manutenção</button>
+          </div>
+
+          <!-- Sub-aba 1: Visão Geral -->
+          <div id="admin-secao-visao-geral" class="subsecao-admin">
+            <div class="grade-indicadores">
+              <div class="indicador">
+                <div class="indicador-rotulo">Regionais</div>
+                <div class="indicador-valor" id="admin-ind-regionais">0</div>
+              </div>
+              <div class="indicador">
+                <div class="indicador-rotulo">Equipamentos</div>
+                <div class="indicador-valor" id="admin-ind-equipamentos">0</div>
+              </div>
+              <div class="indicador ok">
+                <div class="indicador-rotulo">Conferidos OK</div>
+                <div class="indicador-valor" id="admin-ind-ok">0</div>
+              </div>
+              <div class="indicador">
+                <div class="indicador-rotulo">Usuários Ativos</div>
+                <div class="indicador-valor" id="admin-ind-usuarios">0</div>
+              </div>
+            </div>
+            <div id="admin-lista-visao-geral" class="lista-pilha"></div>
+          </div>
+
+          <!-- Sub-aba 2: Regionais (Super Admin) -->
+          <div id="admin-secao-regionais" class="subsecao-admin oculto">
+            <div class="cartao-cabecalho">
+              <h3 class="cartao-titulo">Gerenciar Regionais</h3>
+              <button type="button" class="botao botao-primario botao-pequeno" id="btn-nova-regional">+ Nova Regional</button>
+            </div>
+            <p style="font-size: 0.85rem; color: #64748b; margin-bottom: 12px;">
+              Cada regional possui sua própria base isolada de equipamentos, movimentações e conferências.
+            </p>
+            <div id="admin-lista-regionais" class="lista-pilha"></div>
+          </div>
+
+          <!-- Sub-aba 3: Usuários -->
+          <div id="admin-secao-usuarios" class="subsecao-admin oculto">
+            <div class="cartao-cabecalho">
+              <h3 class="cartao-titulo">Gerenciar Usuários</h3>
+              <button type="button" class="botao botao-primario botao-pequeno" id="btn-novo-usuario">+ Novo Usuário</button>
+            </div>
+            <div class="grupo-campo oculto" id="grupo-filtro-regional-usuarios">
+              <label for="admin-filtro-regional-usuarios">Filtrar por Regional</label>
+              <select id="admin-filtro-regional-usuarios" class="campo">
+                <option value="">Todas as regionais</option>
+              </select>
+            </div>
+            <div id="admin-lista-usuarios" class="lista-pilha"></div>
+          </div>
+
+          <!-- Sub-aba 4: Manutenção / Limpeza de Base -->
+          <div id="admin-secao-manutencao" class="subsecao-admin oculto">
+            <div class="alerta alerta-aviso">
+              <strong>Atenção:</strong> use esta ferramenta quando precisar limpar uma categoria (ex.: Computadores) de uma regional específica antes de subir uma nova planilha GLPI. A ação não afeta as demais regionais.
+            </div>
+            <form id="form-manutencao-limpeza">
+              <div class="linha-formulario">
+                <div class="grupo-campo">
+                  <label for="manut-regional">Regional Alvo *</label>
+                  <select id="manut-regional" class="campo" required></select>
+                </div>
+                <div class="grupo-campo">
+                  <label for="manut-categoria">Categoria para Limpar *</label>
+                  <select id="manut-categoria" class="campo" required>
+                    <option value="__COMPUTADORES__">Computadores (Desktop + Notebook + Mini PC)</option>
+                    <option value="Monitor">Somente Monitores</option>
+                    <option value="Impressora">Somente Impressoras</option>
+                    <option value="Nobreak">Somente Nobreaks</option>
+                    <option value="__TODOS__">Todos os equipamentos desta regional</option>
+                  </select>
+                </div>
+              </div>
+              <div class="grupo-campo">
+                <label for="manut-confirmacao">
+                  Para confirmar, digite exatamente o nome da regional: <strong id="manut-nome-confirmar">—</strong>
+                </label>
+                <input id="manut-confirmacao" class="campo" autocomplete="off" required placeholder="Digite o nome exato da regional" />
+              </div>
+              <button type="submit" class="botao botao-perigo" id="btn-executar-limpeza">Executar Limpeza na Regional</button>
+            </form>
+          </div>
+        </div>
+      </section>
+
+      <!-- ABA 6: CONTA -->
       <section id="aba-conta" class="visao-aba oculto">
         <div class="cartao">
           <div class="cartao-cabecalho">
@@ -286,14 +396,6 @@
             <button type="submit" class="botao botao-primario botao-pequeno">Atualizar Senha</button>
           </form>
         </div>
-
-        <div class="cartao oculto" id="cartao-usuarios-admin">
-          <div class="cartao-cabecalho">
-            <h2 class="cartao-titulo">Gerenciar Usuários</h2>
-            <button class="botao botao-primario botao-pequeno" id="btn-novo-usuario">+ Novo Usuário</button>
-          </div>
-          <div id="lista-usuarios" class="lista-pilha"></div>
-        </div>
       </section>
     </main>
 
@@ -314,6 +416,10 @@
       <button data-aba="movimentacoes">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
         Histórico
+      </button>
+      <button data-aba="admin" class="oculto">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2l7 4v6c0 5-3.5 9-7 10-3.5-1-7-5-7-10V6l7-4z"/><path d="M9 12l2 2 4-4"/></svg>
+        Admin
       </button>
       <button data-aba="conta">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
@@ -698,6 +804,41 @@
     </div>
   </div>
 
+  <!-- MODAL: REGIONAL (SUPER ADMIN) -->
+  <div id="modal-regional" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3 id="reg-modal-titulo">Nova Regional</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-regional">&times;</button>
+      </div>
+      <form id="form-regional">
+        <input type="hidden" id="reg-id" />
+        <div class="grupo-campo">
+          <label for="reg-nome">Nome da Regional *</label>
+          <input id="reg-nome" class="campo" required placeholder="Ex: ERG Campinas" />
+        </div>
+        <div class="linha-formulario">
+          <div class="grupo-campo">
+            <label for="reg-codigo">Código Curto *</label>
+            <input id="reg-codigo" class="campo mono" required placeholder="Ex: CAMPINAS" />
+          </div>
+          <div class="grupo-campo oculto" id="grupo-reg-ativa">
+            <label for="reg-ativa">Situação</label>
+            <select id="reg-ativa" class="campo">
+              <option value="true">Ativa</option>
+              <option value="false">Inativa</option>
+            </select>
+          </div>
+        </div>
+        <div class="grupo-campo">
+          <label for="reg-entidade">Entidade Padrão no GLPI</label>
+          <input id="reg-entidade" class="campo" placeholder="Ex: SGRI > Escritório Regional Campinas" />
+        </div>
+        <button type="submit" class="botao botao-primario botao-bloco">Salvar Regional</button>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL: USUÁRIO (ADMIN) -->
   <div id="modal-usuario" class="modal-fundo oculto">
     <div class="modal-painel">
@@ -715,12 +856,17 @@
           <label for="usr-email">E-mail de Acesso *</label>
           <input id="usr-email" type="email" class="campo" required placeholder="joao@empresa.com" />
         </div>
+        <div class="grupo-campo">
+          <label for="usr-regional">Regional Vinculada *</label>
+          <select id="usr-regional" class="campo" required></select>
+        </div>
         <div class="linha-formulario">
           <div class="grupo-campo">
-            <label for="usr-perfil">Perfil</label>
+            <label for="usr-perfil">Perfil de Acesso</label>
             <select id="usr-perfil" class="campo">
               <option value="operador">Operador</option>
-              <option value="admin">Administrador</option>
+              <option value="admin">Admin Regional</option>
+              <option value="super_admin">Super Admin (Todas Regionais)</option>
             </select>
           </div>
           <div class="grupo-campo oculto" id="grupo-usr-ativo">
@@ -787,6 +933,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=13"></script>
+  <script type="module" src="./js/principal.js?v=14"></script>
 </body>
 </html>

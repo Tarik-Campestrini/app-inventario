@@ -4,13 +4,15 @@ import {
   salvarConfiguracaoLocal,
 } from "../nucleo/configuracao.js";
 import { reiniciarClienteSupabase } from "../nucleo/cliente_supabase.js";
-import { exibirAviso, obterElemento } from "../nucleo/utilitarios.js";
+import { escaparHtml, exibirAviso, obterElemento } from "../nucleo/utilitarios.js";
 
 export class TelaLogin {
-  constructor({ autenticacaoServico, aoAutenticar }) {
+  constructor({ autenticacaoServico, regionalServico, aoAutenticar }) {
     this.autenticacaoServico = autenticacaoServico;
+    this.regionalServico = regionalServico;
     this.aoAutenticar = aoAutenticar;
     this.modoPrimeiroAcesso = false;
+    this.regionaisLogin = [];
     this._vincularEventos();
   }
 
@@ -49,21 +51,27 @@ export class TelaLogin {
       botao.disabled = true;
 
       try {
+        const selectRegional = obterElemento("login-regional");
+        const regionalId = selectRegional.value ? Number(selectRegional.value) : null;
+        if (this.regionaisLogin.length > 0 && !regionalId) {
+          throw new Error("Selecione a sua Regional antes de entrar.");
+        }
+
         const email = obterElemento("login-email").value.trim();
         const senha = obterElemento("login-senha").value;
 
-        let usuario;
+        let resultado;
         if (this.modoPrimeiroAcesso) {
           const nome = obterElemento("login-nome-primeiro").value.trim();
-          usuario = await this.autenticacaoServico.cadastrarPrimeiroAdmin(nome, email, senha);
-          exibirAviso("Administrador inicial criado com sucesso!", "sucesso");
+          resultado = await this.autenticacaoServico.cadastrarPrimeiroAdmin(nome, email, senha, regionalId);
+          exibirAviso("Super Administrador inicial criado com sucesso!", "sucesso");
         } else {
-          usuario = await this.autenticacaoServico.entrar(email, senha);
-          exibirAviso(`Bem-vindo, ${usuario.nomeCompleto}!`, "sucesso");
+          resultado = await this.autenticacaoServico.entrar(email, senha, regionalId);
+          exibirAviso(`Bem-vindo, ${resultado.usuario.nomeCompleto}!`, "sucesso");
         }
 
-        if (usuario) {
-          this.aoAutenticar(usuario);
+        if (resultado && resultado.usuario) {
+          this.aoAutenticar(resultado);
         }
       } catch (err) {
         this._mostrarErro(err.message);
@@ -97,10 +105,34 @@ export class TelaLogin {
 
     campoNome.classList.toggle("oculto", !this.modoPrimeiroAcesso);
     obterElemento("login-nome-primeiro").required = this.modoPrimeiroAcesso;
-    btnEntrar.textContent = this.modoPrimeiroAcesso ? "Criar Administrador e Entrar" : "Entrar";
+    btnEntrar.textContent = this.modoPrimeiroAcesso ? "Criar Super Admin e Entrar" : "Entrar";
     btnAlternar.textContent = this.modoPrimeiroAcesso
       ? "Já tenho conta — Voltar ao Login"
-      : "Primeiro acesso? Criar conta de Administrador";
+      : "Primeiro acesso? Criar conta de Super Administrador";
+  }
+
+  async _carregarRegionaisLogin() {
+    const select = obterElemento("login-regional");
+    try {
+      const regionais = await this.regionalServico.listarRegionaisAtivasLogin();
+      this.regionaisLogin = regionais;
+      if (regionais.length === 0) {
+        select.innerHTML = `<option value="">Nenhuma regional ativa cadastrada</option>`;
+        return;
+      }
+      const ultimaId = localStorage.getItem("patrimonioti_regional_ativa_id") || "";
+      select.innerHTML =
+        `<option value="">Selecione a Regional...</option>` +
+        regionais
+          .map((r) => `<option value="${r.id}">${escaparHtml(r.nome)}</option>`)
+          .join("");
+      if (ultimaId && regionais.some((r) => String(r.id) === String(ultimaId))) {
+        select.value = ultimaId;
+      }
+    } catch {
+      this.regionaisLogin = [];
+      select.innerHTML = `<option value="">Execute o SQL Multi-Regional no Supabase</option>`;
+    }
   }
 
   async exibir() {
@@ -122,7 +154,10 @@ export class TelaLogin {
     obterElemento("btn-alterar-supabase").classList.toggle("oculto", cfg.origem === "codigo");
 
     try {
-      const existeUsuario = await this.autenticacaoServico.verificarExisteUsuarioCadastrado();
+      const [existeUsuario] = await Promise.all([
+        this.autenticacaoServico.verificarExisteUsuarioCadastrado(),
+        this._carregarRegionaisLogin(),
+      ]);
       this.modoPrimeiroAcesso = !existeUsuario;
       obterElemento("btn-alternar-primeiro-acesso").classList.toggle("oculto", existeUsuario);
       this._atualizarModoFormulario();

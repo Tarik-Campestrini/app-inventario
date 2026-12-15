@@ -2,13 +2,16 @@ import { obterClienteSupabase } from "../nucleo/cliente_supabase.js";
 import { traduzirErroSupabase } from "../nucleo/utilitarios.js";
 import { Usuario } from "../modelos/Usuario.js";
 
+const SELECT_USUARIO = `
+  *,
+  regional:regionais(id, nome, codigo, entidade_glpi)
+`;
+
 export class AutenticacaoServico {
   async verificarExisteUsuarioCadastrado() {
     const sb = obterClienteSupabase();
     const { data, error } = await sb.rpc("existe_usuario_cadastrado");
-    if (error) {
-      throw new Error(traduzirErroSupabase(error));
-    }
+    if (error) throw new Error(traduzirErroSupabase(error));
     return Boolean(data);
   }
 
@@ -23,7 +26,7 @@ export class AutenticacaoServico {
 
     const { data, error } = await sb
       .from("usuarios")
-      .select("*")
+      .select(SELECT_USUARIO)
       .eq("id", session.user.id)
       .maybeSingle();
 
@@ -40,7 +43,7 @@ export class AutenticacaoServico {
     return usuario;
   }
 
-  async entrar(email, senha) {
+  async entrar(email, senha, regionalEscolhidaId = null) {
     const sb = obterClienteSupabase();
     const { data, error } = await sb.auth.signInWithPassword({
       email: String(email || "").trim().toLowerCase(),
@@ -48,10 +51,24 @@ export class AutenticacaoServico {
     });
     if (error) throw new Error(traduzirErroSupabase(error));
     if (!data.user) throw new Error("Não foi possível autenticar.");
-    return this.obterUsuarioLogado();
+
+    const usuario = await this.obterUsuarioLogado();
+    if (!usuario) throw new Error("Perfil de usuário não encontrado.");
+
+    const regEscolhida = regionalEscolhidaId ? Number(regionalEscolhidaId) : null;
+    if (!usuario.ehSuperAdmin && regEscolhida && usuario.regionalId !== regEscolhida) {
+      await sb.auth.signOut();
+      const nomeReg = usuario.regionalNome || "sua regional cadastrada";
+      throw new Error(`Acesso negado para esta regional. Selecione "${nomeReg}" para entrar.`);
+    }
+
+    return {
+      usuario,
+      regionalInicialId: usuario.ehSuperAdmin ? regEscolhida || usuario.regionalId : usuario.regionalId,
+    };
   }
 
-  async cadastrarPrimeiroAdmin(nomeCompleto, email, senha) {
+  async cadastrarPrimeiroAdmin(nomeCompleto, email, senha, regionalEscolhidaId = null) {
     const jaExiste = await this.verificarExisteUsuarioCadastrado();
     if (jaExiste) {
       throw new Error("Já existe um administrador cadastrado. Peça acesso ao administrador ou faça login.");
@@ -63,17 +80,20 @@ export class AutenticacaoServico {
       options: {
         data: {
           nome_completo: String(nomeCompleto || "").trim(),
-          perfil: "admin",
         },
       },
     });
     if (error) throw new Error(traduzirErroSupabase(error));
     if (!data.session) {
       throw new Error(
-        "Conta criada! Se o Supabase exigir confirmação de e-mail, confirme na caixa de entrada ou desative 'Confirm email' no painel do Supabase."
+        "Conta criada! Se o Supabase exigir confirmação de e-mail, desative 'Confirm email' em Authentication > Sign In / Providers."
       );
     }
-    return this.obterUsuarioLogado();
+    const usuario = await this.obterUsuarioLogado();
+    return {
+      usuario,
+      regionalInicialId: regionalEscolhidaId ? Number(regionalEscolhidaId) : usuario.regionalId,
+    };
   }
 
   async alterarMinhaSenha(novaSenha) {

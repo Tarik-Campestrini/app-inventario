@@ -37,7 +37,8 @@ export class TelaConferencia {
             localFiltro: obterElemento("conf-local").value,
             observacoes: obterElemento("conf-obs").value,
           },
-          this.estado.usuarioAtual.id
+          this.estado.usuarioAtual.id,
+          this.estado.obterRegionalAtivaId()
         );
         this.modais.fechar("modal-conferencia");
         exibirAviso("Sessão de conferência iniciada!", "sucesso");
@@ -134,8 +135,11 @@ export class TelaConferencia {
     obterElemento("visao-lista-conferencias").classList.remove("oculto");
     this.estado.sessaoConferenciaAtivaId = null;
 
+    const regionalId = this.estado.obterRegionalAtivaId();
+    if (!regionalId) return;
+
     try {
-      const sessoes = await this.conferenciaServico.listarSessoes();
+      const sessoes = await this.conferenciaServico.listarSessoes(regionalId);
       const lista = obterElemento("lista-conferencias");
       if (sessoes.length === 0) {
         lista.innerHTML = `<div class="estado-vazio">Nenhuma sessão de conferência criada ainda. Clique em "+ Nova Conferência" para começar.</div>`;
@@ -177,7 +181,10 @@ export class TelaConferencia {
     obterElemento("visao-detalhe-conferencia").classList.remove("oculto");
 
     try {
-      const detalhe = await this.conferenciaServico.obterDetalheSessao(sessaoId);
+      const detalhe = await this.conferenciaServico.obterDetalheSessao(
+        sessaoId,
+        this.estado.obterRegionalAtivaId()
+      );
       this.estado.detalheConferenciaAtiva = detalhe;
       const s = detalhe.sessao;
 

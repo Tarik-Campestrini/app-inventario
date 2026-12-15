@@ -151,7 +151,11 @@ export class TelaEquipamentos {
               motivo,
               this.estado.usuarioAtual.id
             )
-          : await this.equipamentoServico.criarEquipamento(dados, this.estado.usuarioAtual.id);
+          : await this.equipamentoServico.criarEquipamento(
+              dados,
+              this.estado.usuarioAtual.id,
+              this.estado.obterRegionalAtivaId()
+            );
 
         this.modais.fechar("modal-equipamento");
         exibirAviso(idTexto ? "Equipamento atualizado!" : "Equipamento cadastrado com sucesso!", "sucesso");
@@ -216,9 +220,10 @@ export class TelaEquipamentos {
       btn.disabled = true;
       btn.textContent = "Gerando Excel...";
       try {
+        const regionalId = this.estado.obterRegionalAtivaId();
         const [eqs, todasMovs] = await Promise.all([
-          this.equipamentoServico.listarTodosEquipamentos({ tipo, localizacao }),
-          this.movimentacaoServico.listarTodasMovimentacoes(),
+          this.equipamentoServico.listarTodosEquipamentos({ regionalId, tipo, localizacao }),
+          this.movimentacaoServico.listarTodasMovimentacoes(regionalId),
         ]);
         if (eqs.length === 0) {
           exibirAviso("Nenhum equipamento encontrado para o filtro escolhido.", "alerta");
@@ -244,7 +249,11 @@ export class TelaEquipamentos {
       btn.disabled = true;
       btn.textContent = "Gerando CSV GLPI...";
       try {
-        const eqs = await this.equipamentoServico.listarTodosEquipamentos({ tipo, localizacao });
+        const eqs = await this.equipamentoServico.listarTodosEquipamentos({
+          regionalId: this.estado.obterRegionalAtivaId(),
+          tipo,
+          localizacao,
+        });
         if (eqs.length === 0) {
           exibirAviso("Nenhum equipamento encontrado para o filtro escolhido.", "alerta");
           return;
@@ -282,9 +291,12 @@ export class TelaEquipamentos {
   }
 
   async carregarLista(pagina = 1) {
+    const regionalId = this.estado.obterRegionalAtivaId();
+    if (!regionalId) return;
     this.paginaAtual = Math.max(1, pagina);
     try {
       const resp = await this.equipamentoServico.listarEquipamentosPaginado({
+        regionalId,
         busca: obterElemento("filtro-busca").value,
         tipo: obterElemento("filtro-tipo").value,
         localizacao: obterElemento("filtro-local").value,
@@ -359,7 +371,8 @@ export class TelaEquipamentos {
       ? `Editar Patrimônio ${eq.patrimonio}`
       : "Cadastrar Equipamento";
     obterElemento("eq-nome").value = eq ? eq.nome : "";
-    obterElemento("eq-entidade").value = eq ? eq.entidade : "";
+    const entidadePadrao = (this.estado.regionalAtiva && this.estado.regionalAtiva.entidadeGlpi) || "";
+    obterElemento("eq-entidade").value = eq ? eq.entidade : entidadePadrao;
     obterElemento("eq-patrimonio").value = eq ? eq.patrimonio : patrimonioInicial;
     obterElemento("eq-serie").value = eq ? eq.numeroSerie : "";
     obterElemento("eq-tipo").value = eq ? eq.tipo : "Desktop";

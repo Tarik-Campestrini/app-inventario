@@ -1296,7 +1296,7 @@ export class PlanilhaServico {
 
   async importarRegistrosPreparados(
     registrosValidos,
-    { atualizarExistentes = true, nomeArquivo = "planilha.csv" },
+    { atualizarExistentes = true, nomeArquivo = "planilha.csv", regionalId, entidadePadrao = "" },
     equipamentoServico,
     usuarioId,
     aoProgresso = null
@@ -1305,8 +1305,11 @@ export class PlanilhaServico {
       if (typeof aoProgresso === "function") aoProgresso(msg);
     };
 
-    informar("Carregando base existente...");
-    const existentes = await equipamentoServico.listarTodosEquipamentos();
+    const regId = Number(regionalId);
+    if (!regId) throw new Error("Regional ativa não identificada para importação.");
+
+    informar("Carregando base da regional...");
+    const existentes = await equipamentoServico.listarTodosEquipamentos({ regionalId: regId });
     const mapaExistentes = new Map(existentes.map((e) => [e.patrimonio.toLowerCase(), e]));
 
     const listaNovos = [];
@@ -1324,8 +1327,11 @@ export class PlanilhaServico {
           filaAtualizacoes.push({ atual, registro: reg });
         }
       } else {
-        const modelo = new Equipamento(reg);
-        listaNovos.push({ ...modelo.paraBanco(), criado_por_id: usuarioId });
+        const modelo = new Equipamento({
+          ...reg,
+          entidade: reg.entidade || entidadePadrao || "",
+        });
+        listaNovos.push({ ...modelo.paraBanco(regId), criado_por_id: usuarioId });
       }
     }
 
@@ -1362,7 +1368,7 @@ export class PlanilhaServico {
         grupo.map(async ({ atual, registro }) => {
           const novoModelo = new Equipamento({
             nome: registro.nome || atual.nome,
-            entidade: registro.entidade || atual.entidade,
+            entidade: registro.entidade || atual.entidade || entidadePadrao || "",
             patrimonio: atual.patrimonio,
             numeroSerie: registro.numeroSerie || atual.numeroSerie,
             tipo: registro.tipo && registro.tipo !== "Outro" ? registro.tipo : atual.tipo,
@@ -1376,10 +1382,11 @@ export class PlanilhaServico {
             observacoes: registro.observacoes || atual.observacoes,
           });
           try {
-            await equipamentoServico.atualizarCamposSemHistorico(atual.id, novoModelo.paraBanco());
+            await equipamentoServico.atualizarCamposSemHistorico(atual.id, novoModelo.paraBanco(regId));
             atualizados += 1;
             if (novoModelo.localizacao !== atual.localizacao || novoModelo.responsavel !== atual.responsavel) {
               movimentacoesParaGravar.push({
+                regional_id: regId,
                 equipamento_id: atual.id,
                 local_anterior: atual.localizacao || "",
                 local_novo: novoModelo.localizacao,

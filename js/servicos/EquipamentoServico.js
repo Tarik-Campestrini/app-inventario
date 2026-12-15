@@ -18,10 +18,11 @@ function sanitizarTermoOr(texto) {
 }
 
 export class EquipamentoServico {
-  async obterResumoPainel() {
+  async obterResumoPainel(regionalId) {
     const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
     const [respRpc, respMov] = await Promise.all([
-      sb.rpc("obter_resumo_painel"),
+      sb.rpc("obter_resumo_painel", { p_regional_id: regId }),
       sb
         .from("movimentacoes")
         .select(`
@@ -29,13 +30,13 @@ export class EquipamentoServico {
           equipamento:equipamentos(patrimonio, tipo, marca, modelo),
           usuario:usuarios(nome_completo)
         `)
+        .eq("regional_id", regId)
         .order("criado_em", { ascending: false })
         .limit(8),
     ]);
 
     if (respMov.error) throw new Error(traduzirErroSupabase(respMov.error));
 
-    // Usa agregação rápida no PostgreSQL (RPC); faz fallback paginado caso o SQL novo ainda não tenha sido rodado
     if (!respRpc.error && respRpc.data) {
       const r = respRpc.data;
       return {
@@ -51,8 +52,13 @@ export class EquipamentoServico {
       };
     }
 
+    // Fallback multipágina filtrado pela regional
     const itens = await buscarTodasPaginas(() =>
-      sb.from("equipamentos").select("id, tipo, localizacao, status, ultima_conferencia_status").order("id")
+      sb
+        .from("equipamentos")
+        .select("id, tipo, localizacao, status, ultima_conferencia_status")
+        .eq("regional_id", regId)
+        .order("id")
     );
     const total = itens.length;
     const conferidosOk = itens.filter((i) => i.ultima_conferencia_status === "ok").length;
@@ -74,6 +80,7 @@ export class EquipamentoServico {
   }
 
   async listarEquipamentosPaginado({
+    regionalId,
     busca = "",
     tipo = "",
     localizacao = "",
@@ -89,6 +96,7 @@ export class EquipamentoServico {
     let consulta = sb
       .from("equipamentos")
       .select(SELECT_EQUIPAMENTO, { count: "exact" })
+      .eq("regional_id", Number(regionalId))
       .order("atualizado_em", { ascending: false })
       .order("id", { ascending: false });
 
@@ -130,10 +138,6 @@ export class EquipamentoServico {
     };
   }
 
-  /**
-   * Busca TODOS os equipamentos em lotes de 1.000 (opcionalmente filtrados por tipo/localização),
-   * sem corte de 1.000 linhas — ideal para exportação por categoria GLPI e importação.
-   */
   async listarTodosEquipamentos(filtros = {}) {
     const sb = obterClienteSupabase();
     try {
@@ -141,6 +145,7 @@ export class EquipamentoServico {
         let q = sb
           .from("equipamentos")
           .select(SELECT_EQUIPAMENTO)
+          .eq("regional_id", Number(filtros.regionalId))
           .order("patrimonio", { ascending: true })
           .order("id");
         if (filtros.tipo === "__COMPUTADORES__") {
@@ -159,41 +164,39 @@ export class EquipamentoServico {
     }
   }
 
-  async consultarPorCodigo(codigo) {
+  async consultarPorCodigo(codigo, regionalId) {
     const limpo = String(codigo || "").trim();
     if (!limpo) return { encontrado: false, codigo: "", equipamento: null, movimentacoes: [], conferencias: [] };
 
     const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
     const semEspacos = limpo.replace(/\s+/g, "");
     let data = null;
     let encontradoPor = "patrimonio";
 
-    // 1. Busca exata (case-insensitive) por patrimônio
+    // 1. Busca exata por patrimônio na regional ativa
     const r1 = await sb
       .from("equipamentos")
       .select(SELECT_EQUIPAMENTO)
+      .eq("regional_id", regId)
       .ilike("patrimonio", limpo)
       .limit(1)
       .maybeSingle();
     if (r1.error) throw new Error(traduzirErroSupabase(r1.error));
     data = r1.data;
 
-    // 2. Etiqueta com prefixo + número (ex.: "SGRI016669" <-> "SGRI 016669", inclusive em patrimônio duplo "SDR 002077 SGRI 016669")
+    // 2. Prefixo + número (com/sem espaço, inclusive patrimônio duplo)
     if (!data) {
       const mPref = semEspacos.match(/^([A-Za-z]{2,8})[- ]?(\d{1,8})$/);
       if (mPref) {
         const pref = mPref[1].toUpperCase();
         const digitos = mPref[2];
         const seis = digitos.replace(/^0+/, "").padStart(6, "0");
-        const padroes = [
-          `%${pref} ${seis}%`,
-          `%${pref}${seis}%`,
-          `%${pref} ${digitos}%`,
-          `%${pref}${digitos}%`,
-        ];
+        const padroes = [`%${pref} ${seis}%`, `%${pref}${seis}%`, `%${pref} ${digitos}%`, `%${pref}${digitos}%`];
         const r2 = await sb
           .from("equipamentos")
           .select(SELECT_EQUIPAMENTO)
+          .eq("regional_id", regId)
           .or(padroes.map((p) => `patrimonio.ilike.${p}`).join(","))
           .limit(1)
           .maybeSingle();
@@ -202,18 +205,14 @@ export class EquipamentoServico {
       }
     }
 
-    // 3. Etiqueta antiga SDR (só números, ex.: "002077" ou "2077" -> acha "SDR 002077" ou "SDR 002077 SGRI 016669")
+    // 3. Etiqueta antiga SDR (só números)
     if (!data && /^\d{1,8}$/.test(semEspacos)) {
       const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
-      const candidatos = [
-        `%SDR ${seisDigitos}%`,
-        `%SDR${seisDigitos}%`,
-        `%SDR ${semEspacos}%`,
-        `%SDR${semEspacos}%`,
-      ];
+      const candidatos = [`%SDR ${seisDigitos}%`, `%SDR${seisDigitos}%`, `%SDR ${semEspacos}%`, `%SDR${semEspacos}%`];
       const r3 = await sb
         .from("equipamentos")
         .select(SELECT_EQUIPAMENTO)
+        .eq("regional_id", regId)
         .or(candidatos.map((c) => `patrimonio.ilike.${c}`).join(","))
         .limit(1)
         .maybeSingle();
@@ -224,6 +223,7 @@ export class EquipamentoServico {
         const r3b = await sb
           .from("equipamentos")
           .select(SELECT_EQUIPAMENTO)
+          .eq("regional_id", regId)
           .ilike("patrimonio", `%${seisDigitos}%`)
           .limit(1)
           .maybeSingle();
@@ -232,11 +232,12 @@ export class EquipamentoServico {
       }
     }
 
-    // 4. Busca por Hostname / Nome GLPI (ex.: WKSREGISTRO002, NBKREGISTRO001)
+    // 4. Busca por Nome / Hostname GLPI
     if (!data) {
       const rNome = await sb
         .from("equipamentos")
         .select(SELECT_EQUIPAMENTO)
+        .eq("regional_id", regId)
         .ilike("nome", limpo)
         .limit(1)
         .maybeSingle();
@@ -247,11 +248,12 @@ export class EquipamentoServico {
       }
     }
 
-    // 5. Fallback: busca por número de série (ex.: PE087EGW)
+    // 5. Fallback: busca por número de série
     if (!data) {
       const respSerie = await sb
         .from("equipamentos")
         .select(SELECT_EQUIPAMENTO)
+        .eq("regional_id", regId)
         .ilike("numero_serie", limpo)
         .limit(1)
         .maybeSingle();
@@ -292,14 +294,14 @@ export class EquipamentoServico {
     };
   }
 
-  async criarEquipamento(dados, usuarioId) {
+  async criarEquipamento(dados, usuarioId, regionalId) {
     const sb = obterClienteSupabase();
     const modelo = new Equipamento(dados);
     if (!modelo.patrimonio) throw new Error("O código de patrimônio é obrigatório.");
 
     const { data, error } = await sb
       .from("equipamentos")
-      .insert({ ...modelo.paraBanco(), criado_por_id: usuarioId })
+      .insert({ ...modelo.paraBanco(regionalId), criado_por_id: usuarioId })
       .select(SELECT_EQUIPAMENTO)
       .single();
 
@@ -340,7 +342,7 @@ export class EquipamentoServico {
     const modelo = new Equipamento({ ...atual, ...dados });
     const { data: salvo, error: erroSalvar } = await sb
       .from("equipamentos")
-      .update(modelo.paraBanco())
+      .update(modelo.paraBanco(atual.regional_id))
       .eq("id", id)
       .select(SELECT_EQUIPAMENTO)
       .single();
@@ -348,6 +350,7 @@ export class EquipamentoServico {
 
     if (modelo.localizacao !== (atual.localizacao || "") || modelo.responsavel !== (atual.responsavel || "")) {
       await sb.from("movimentacoes").insert({
+        regional_id: atual.regional_id,
         equipamento_id: id,
         local_anterior: atual.localizacao || "",
         local_novo: modelo.localizacao,
@@ -387,6 +390,7 @@ export class EquipamentoServico {
     if (erroUpd) throw new Error(traduzirErroSupabase(erroUpd));
 
     const { error: erroMov } = await sb.from("movimentacoes").insert({
+      regional_id: atual.regional_id,
       equipamento_id: id,
       local_anterior: atual.localizacao || "",
       local_novo: locLimpo,
@@ -404,5 +408,21 @@ export class EquipamentoServico {
     const sb = obterClienteSupabase();
     const { error } = await sb.from("equipamentos").delete().eq("id", id);
     if (error) throw new Error(traduzirErroSupabase(error));
+  }
+
+  /**
+   * Limpeza administrativa por categoria dentro de uma regional específica (protegida por RLS).
+   */
+  async limparPorCategoria(regionalId, categoria) {
+    const sb = obterClienteSupabase();
+    let consulta = sb.from("equipamentos").delete({ count: "exact" }).eq("regional_id", Number(regionalId));
+    if (categoria === "__COMPUTADORES__") {
+      consulta = consulta.in("tipo", ["Desktop", "Notebook", "Mini PC"]);
+    } else if (categoria && categoria !== "__TODOS__") {
+      consulta = consulta.eq("tipo", categoria);
+    }
+    const { count, error } = await consulta;
+    if (error) throw new Error(traduzirErroSupabase(error));
+    return Number(count || 0);
   }
 }

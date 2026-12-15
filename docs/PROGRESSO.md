@@ -24,14 +24,19 @@
 - [x] Auditoria de segurança: validação de `.gitignore`/histórico Git (0 segredos vazados) e blindagem do trigger de cadastro contra escalonamento de privilégio (novos cadastros via API nascem inativos até aprovação do Admin).
 - [x] Configuração de workflow automático do GitHub Pages (`.github/workflows/deploy-pages.yml`).
 
+### Fase 3 — Multi-Regional (Multi-Tenant) e Painel Administrativo
+- [x] **Banco de Dados Multi-Regional (`banco/esquema_supabase.sql`)**: criação da tabela `public.regionais` com seed das 5 regionais (`Capital ERs`, `ERG Bauru`, `ERG Registro`, `ERG Ribeirão Preto`, `ERG São José do Rio Preto`), migração segura dos dados existentes para `ERG Registro`, promoção do administrador inicial para `super_admin`, unicidade de patrimônio por regional `(regional_id, lower(patrimonio))`, RLS estrito por `regional_id`, trigger anti-escalonamento de privilégios e RPCs multi-regionais (`listar_regionais_ativas`, `obter_resumo_painel`, `resumo_sessoes_conferencia`, `obter_resumo_admin_regionais`).
+- [x] **Login com seleção de Regional**: seletor de regional na tela de login com validação de permissão por usuário; `Super Admin` entra em qualquer regional e pode alternar instantaneamente pelo seletor no topo.
+- [x] **Painel Admin dedicado (`TelaAdmin.js`)**: nova aba separada de `Conta`, com 4 sub-abas — **Visão Geral** (métricas por regional + botão *Abrir Regional*), **Regionais** (Super Admin cria/edita/desativa regionais e define entidade GLPI), **Usuários** (criação/edição com vínculo de regional e perfis `Operador`, `Admin Regional` e `Super Admin`) e **Manutenção** (limpeza controlada por categoria e regional com confirmação pelo nome exato da regional).
+- [x] **Padrão visual GLPI completo**: ficha de equipamento separada exatamente nas 12 informações do GLPI (incluindo `Conectividade - IP`), exportação filtrada por tipo/local e remoção do flash da tela de login ao recarregar a página.
+
 ---
 
 ## Em Andamento / Próxima Ação do Usuário
 
-- [x] Criar projeto gratuito no **Supabase** e executar o script `banco/esquema_supabase.sql` no SQL Editor.
-- [x] Preencher `url` e `chaveAnon` (Publishable key) em `js/nucleo/configuracao.js`.
-- [ ] Ativar o **GitHub Pages** nas configurações do repositório `Tarik-Campestrini/app-inventario`.
-- [ ] Criar a conta inicial de **Administrador** no primeiro acesso e validar todos os fluxos pelo celular no link `https://tarik-campestrini.github.io/app-inventario/`.
+- [x] Criar projeto gratuito no **Supabase**, configurar `js/nucleo/configuracao.js` e publicar no **GitHub Pages** (`https://tarik-campestrini.github.io/app-inventario/`).
+- [ ] Executar o script atualizado `banco/esquema_supabase.sql` no **SQL Editor** do Supabase (migração automática sem perda de dados: preserva todos os itens atuais em `ERG Registro` e promove o administrador atual a `Super Admin`).
+- [ ] Validar no aplicativo a seleção de Regional no login, o seletor de Regionais no topo e o novo **Painel Admin**.
 
 ---
 
@@ -47,6 +52,7 @@
 
 ## Histórico de Versões
 
+- **v3.0.0 (15/12/2026)**: Arquitetura Multi-Regional (Multi-Tenant) com isolamento por RLS, escolha de regional no login, perfil `Super Admin`, seletor de regional no topo e **Painel Admin** dedicado (Visão Geral, Regionais, Usuários e Manutenção).
 - **v2.0.0 (15/12/2026)**: Reestruturação completa em arquitetura escalável (ES Modules orientados a classes, 100% em português), banco PostgreSQL no Supabase com RLS, Excel/CSV no cliente e publicação pronta para GitHub Pages.
 - **v1.1.0 (14/12/2026)**: Motor de leitura duplo (BarcodeDetector + ZXing-C++ WASM) para códigos de barras 1D + QR Code e correção de empilhamento do modal da câmera.
 - **v1.0.0 (14/12/2026)**: Versão inicial validada em FastAPI + SQLite/Neon + PWA.

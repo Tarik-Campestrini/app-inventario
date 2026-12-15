@@ -10,7 +10,7 @@ Aplicação Web progressiva (**PWA**, mobile-first) para **coleta, conferência 
 4. **Histórico de movimentações**: registrar automaticamente toda mudança de localização ou responsável (quem moveu, de onde para onde, motivo e data/hora).
 5. **Modo Conferência de Inventário**: criar sessões de conferência (geral ou por setor), bipar equipamentos continuamente, marcar como **OK** ou **Divergente**, acompanhar pendências em tempo real e exportar relatório em Excel.
 6. **Planilhas Excel/CSV**: exportar base completa (`.xlsx` com abas de Equipamentos e Movimentações, e `.csv`), baixar planilha modelo e importar lotes (`.xlsx`/`.csv`).
-7. **Autenticação e controle de usuários**: perfis `admin` (Administrador) e `operador` (Operador), com gestão de contas e proteção em nível de banco (RLS).
+7. **Multi-Regional (Multi-Tenant) e Controle de Acesso**: isolamento total de dados por regional (`Capital ERs`, `ERG Bauru`, `ERG Registro`, `ERG Ribeirão Preto`, `ERG São José do Rio Preto` e novas regionais cadastráveis), escolha de regional no login com validação no banco (RLS), perfis `super_admin` (Super Admin — todas as regionais), `admin` (Admin Regional) e `operador` (Operador Regional), além de um **Painel Admin** dedicado.
 
 ---
 
@@ -25,7 +25,7 @@ Aplicação Web progressiva (**PWA**, mobile-first) para **coleta, conferência 
 - **Backend / Banco de Dados (Supabase — PostgreSQL + Auth):**
   - Banco relacional **PostgreSQL** gerenciado no Supabase (plano gratuito, sem hibernação imediata de servidor HTTP).
   - Autenticação via **Supabase Auth** integrada à tabela `public.usuarios` por trigger automático.
-  - Segurança em nível de linha (**Row Level Security — RLS**) garantindo que apenas usuários autenticados e ativos acessem os dados, e apenas administradores (`perfil = 'admin'`) possam gerenciar usuários ou excluir equipamentos.
+  - Segurança em nível de linha (**Row Level Security — RLS**) com isolamento **Multi-Regional**: cada usuário comum (`operador` ou `admin`) acessa apenas os registros da própria `regional_id`, enquanto o `super_admin` alterna livremente entre todas as regionais e gerencia regionais/usuários globalmente.
 
 ---
 
@@ -57,6 +57,7 @@ app_inventario/
 │   │   ├── estado.js                   # Classe GerenciadorEstado (estado global da sessão)
 │   │   └── utilitarios.js              # Helpers PT-BR (datas, escape HTML, toasts, som/vibração)
 │   ├── modelos/                        # Classes de domínio mapeando o banco em português
+│   │   ├── Regional.js
 │   │   ├── Usuario.js
 │   │   ├── Equipamento.js
 │   │   ├── Movimentacao.js
@@ -64,6 +65,7 @@ app_inventario/
 │   │   └── ItemConferencia.js
 │   ├── servicos/                       # Regras de negócio e comunicação com Supabase
 │   │   ├── AutenticacaoServico.js
+│   │   ├── RegionalServico.js
 │   │   ├── UsuarioServico.js
 │   │   ├── EquipamentoServico.js
 │   │   ├── MovimentacaoServico.js
@@ -79,6 +81,7 @@ app_inventario/
 │       ├── TelaEquipamentos.js
 │       ├── TelaConferencia.js
 │       ├── TelaMovimentacoes.js
+│       ├── TelaAdmin.js                # Painel Admin dedicado (Visão Geral, Regionais, Usuários e Manutenção)
 │       └── TelaContaUsuarios.js
 └── vendor/                             # Dependências locais (sem depender de CDN externo)
     ├── supabase.min.js
@@ -93,17 +96,19 @@ app_inventario/
 
 | Tabela PostgreSQL | Classe JS | Finalidade |
 | :--- | :--- | :--- |
-| `usuarios` | `Usuario` | Perfis de acesso ligados ao `auth.users` (`admin` ou `operador`), nome completo e status ativo. |
-| `equipamentos` | `Equipamento` | Cadastro principal de ativos de TI (`patrimonio` único, `numero_serie`, `tipo`, `marca`, `modelo`, `localizacao`, `responsavel`, `status`, dados da última conferência). |
-| `movimentacoes` | `Movimentacao` | Histórico de transferências de `localizacao` e/ou `responsavel` com motivo, usuário responsável e data/hora. |
-| `sessoes_conferencia` | `SessaoConferencia` | Campanhas/sessões de inventário (empresa toda ou filtradas por `local_filtro`, status `aberta` ou `concluida`). |
-| `itens_conferencia` | `ItemConferencia` | Registros individuais de conferência (`ok` ou `divergente`), série física lida, local encontrado e observação. |
+| `regionais` | `Regional` | Cadastro de unidades/regionais isoladas (`nome`, `codigo`, `entidade_glpi`, `ativa`). |
+| `usuarios` | `Usuario` | Perfis de acesso ligados ao `auth.users` (`super_admin`, `admin` ou `operador`), `regional_id`, nome completo e status ativo. |
+| `equipamentos` | `Equipamento` | Cadastro principal de ativos de TI isolado por `regional_id` (unicidade `(regional_id, lower(patrimonio))`, 12 campos padrão GLPI incluindo `conectividade_ip`, dados da última conferência). |
+| `movimentacoes` | `Movimentacao` | Histórico por `regional_id` de transferências de `localizacao` e/ou `responsavel` com motivo, usuário responsável e data/hora. |
+| `sessoes_conferencia` | `SessaoConferencia` | Campanhas/sessões de inventário isoladas por `regional_id` (toda a regional ou filtradas por `local_filtro`). |
+| `itens_conferencia` | `ItemConferencia` | Registros individuais de conferência (`ok` ou `divergente`), vinculados à `regional_id`, série física lida, local encontrado e observação. |
 
 ---
 
 ## 5. Regras de Negócio e Convenções
 
 - **Nomenclatura 100% em português**: tabelas, colunas, classes, arquivos e funções seguem termos de domínio em português claro.
-- **Primeiro administrador automático**: no banco Supabase, o primeiro usuário criado recebe automaticamente `perfil = 'admin'`. Novos usuários criados pelo painel administrativo podem ser `operador` ou `admin`.
+- **Primeiro Super Admin automático**: no banco Supabase, o primeiro usuário criado recebe automaticamente `perfil = 'super_admin'`. Novos usuários criados pelo Painel Admin podem ser `operador`, `admin` (Admin Regional) ou `super_admin` (apenas criado/promovido por outro Super Admin).
+- **Isolamento Multi-Regional (RLS + Trigger)**: um `Admin Regional` só enxerga e gerencia usuários, equipamentos e conferências da própria regional, e um trigger no PostgreSQL impede que promova usuários para `super_admin` ou transfira contas entre regionais.
 - **Movimentação automática**: toda edição em `equipamentos` que alterar `localizacao` ou `responsavel` (seja pelo botão rápido *Mover Local*, pelo formulário de edição ou por importação de planilha) registra automaticamente um evento em `movimentacoes`.
 - **Segurança da câmera**: o modal da câmera (`#modal-scanner`) fica no fim do DOM com `z-index: 200` (acima de todos os outros modais), garantindo abertura limpa mesmo quando chamado dentro do cadastro ou de divergência.

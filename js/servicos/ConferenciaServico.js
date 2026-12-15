@@ -5,13 +5,14 @@ import { ItemConferencia } from "../modelos/ItemConferencia.js";
 import { SessaoConferencia } from "../modelos/SessaoConferencia.js";
 
 export class ConferenciaServico {
-  async _obterEsperadosDaSessao(localFiltro) {
+  async _obterEsperadosDaSessao(regionalId, localFiltro) {
     const sb = obterClienteSupabase();
     try {
       const dados = await buscarTodasPaginas(() => {
         let consulta = sb
           .from("equipamentos")
           .select("*")
+          .eq("regional_id", Number(regionalId))
           .neq("status", "Baixado")
           .order("patrimonio", { ascending: true })
           .order("id", { ascending: true });
@@ -44,9 +45,12 @@ export class ConferenciaServico {
     return { maisRecentePorEq, conferidosUnicos };
   }
 
-  async listarSessoes() {
+  async listarSessoes(regionalId) {
     const sb = obterClienteSupabase();
-    const { data: rpcData, error: rpcError } = await sb.rpc("resumo_sessoes_conferencia");
+    const regId = Number(regionalId);
+    const { data: rpcData, error: rpcError } = await sb.rpc("resumo_sessoes_conferencia", {
+      p_regional_id: regId,
+    });
     if (!rpcError && Array.isArray(rpcData)) {
       return rpcData.map(
         (r) =>
@@ -69,23 +73,29 @@ export class ConferenciaServico {
       );
     }
 
-    // Fallback multipágina caso o RPC novo ainda não tenha sido aplicado no SQL Editor
     try {
       const [respSessoes, todosItensBrutos, todosAtivosBrutos] = await Promise.all([
         sb
           .from("sessoes_conferencia")
           .select("*, criador:usuarios(nome_completo)")
+          .eq("regional_id", regId)
           .order("criado_em", { ascending: false }),
         buscarTodasPaginas(() =>
           sb
             .from("itens_conferencia")
             .select("id, sessao_id, equipamento_id, status, conferido_em")
+            .eq("regional_id", regId)
             .not("sessao_id", "is", null)
             .order("conferido_em", { ascending: false })
             .order("id", { ascending: false })
         ),
         buscarTodasPaginas(() =>
-          sb.from("equipamentos").select("id, localizacao, status").neq("status", "Baixado").order("id")
+          sb
+            .from("equipamentos")
+            .select("id, localizacao, status")
+            .eq("regional_id", regId)
+            .neq("status", "Baixado")
+            .order("id")
         ),
       ]);
 
@@ -108,11 +118,12 @@ export class ConferenciaServico {
     }
   }
 
-  async criarSessao({ nome, localFiltro, observacoes }, usuarioId) {
+  async criarSessao({ nome, localFiltro, observacoes }, usuarioId, regionalId) {
     const sb = obterClienteSupabase();
     const { data, error } = await sb
       .from("sessoes_conferencia")
       .insert({
+        regional_id: Number(regionalId),
         nome: String(nome || "").trim(),
         local_filtro: String(localFiltro || "").trim(),
         observacoes: String(observacoes || "").trim(),
@@ -125,14 +136,16 @@ export class ConferenciaServico {
     return SessaoConferencia.deRegistro(data);
   }
 
-  async obterDetalheSessao(sessaoId) {
+  async obterDetalheSessao(sessaoId, regionalId) {
     const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
     try {
       const [respSessao, itensBrutos] = await Promise.all([
         sb
           .from("sessoes_conferencia")
           .select("*, criador:usuarios(nome_completo)")
           .eq("id", sessaoId)
+          .eq("regional_id", regId)
           .single(),
         buscarTodasPaginas(() =>
           sb
@@ -143,6 +156,7 @@ export class ConferenciaServico {
               usuario:usuarios(nome_completo)
             `)
             .eq("sessao_id", sessaoId)
+            .eq("regional_id", regId)
             .order("conferido_em", { ascending: false })
             .order("id", { ascending: false })
         ),
@@ -151,20 +165,14 @@ export class ConferenciaServico {
       if (respSessao.error) throw respSessao.error;
 
       const sessao = SessaoConferencia.deRegistro(respSessao.data);
-      const esperados = await this._obterEsperadosDaSessao(sessao.localFiltro);
+      const esperados = await this._obterEsperadosDaSessao(regId, sessao.localFiltro);
       const itens = itensBrutos.map((i) => ItemConferencia.deRegistro(i));
       const { maisRecentePorEq, conferidosUnicos } = this._calcularTotais(sessao, esperados, itens);
 
       const pendentes = esperados.filter((e) => !maisRecentePorEq.has(e.id));
       const divergentes = conferidosUnicos.filter((i) => i.status === "divergente");
 
-      return {
-        sessao,
-        esperados,
-        pendentes,
-        conferidos: conferidosUnicos,
-        divergentes,
-      };
+      return { sessao, esperados, pendentes, conferidos: conferidosUnicos, divergentes };
     } catch (error) {
       throw new Error(traduzirErroSupabase(error));
     }
@@ -172,12 +180,14 @@ export class ConferenciaServico {
 
   async registrarConferencia(
     { equipamentoId, sessaoId = null, status = "ok", numeroSerieInformado = "", localEncontrado = "", observacao = "" },
-    usuarioId
+    usuarioId,
+    regionalId
   ) {
     const sb = obterClienteSupabase();
     const agora = new Date().toISOString();
 
     const { error: erroItem } = await sb.from("itens_conferencia").insert({
+      regional_id: Number(regionalId),
       sessao_id: sessaoId || null,
       equipamento_id: equipamentoId,
       status,

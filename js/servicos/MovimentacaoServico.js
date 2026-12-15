@@ -9,14 +9,16 @@ const SELECT_MOV = `
 `;
 
 export class MovimentacaoServico {
-  async listarMovimentacoesPaginado({ busca = "", limite = 60 } = {}) {
+  async listarMovimentacoesPaginado({ regionalId, busca = "", limite = 60 } = {}) {
     const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
     const termo = String(busca || "").trim().toLowerCase();
 
     if (!termo) {
       const { data, count, error } = await sb
         .from("movimentacoes")
         .select(SELECT_MOV, { count: "exact" })
+        .eq("regional_id", regId)
         .order("criado_em", { ascending: false })
         .order("id", { ascending: false })
         .range(0, limite - 1);
@@ -27,10 +29,10 @@ export class MovimentacaoServico {
       };
     }
 
-    // Com busca textual: traz até 1.000 mais recentes para filtrar também por patrimônio/equipamento relacionado
     const { data, error } = await sb
       .from("movimentacoes")
       .select(SELECT_MOV)
+      .eq("regional_id", regId)
       .order("criado_em", { ascending: false })
       .order("id", { ascending: false })
       .limit(1000);
@@ -60,13 +62,15 @@ export class MovimentacaoServico {
     };
   }
 
-  async listarTodasMovimentacoes() {
+  async listarTodasMovimentacoes(regionalId) {
     const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
     try {
       const dados = await buscarTodasPaginas(() =>
         sb
           .from("movimentacoes")
           .select(SELECT_MOV)
+          .eq("regional_id", regId)
           .order("criado_em", { ascending: false })
           .order("id", { ascending: false })
       );

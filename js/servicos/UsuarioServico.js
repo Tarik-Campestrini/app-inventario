@@ -2,18 +2,24 @@ import { criarClienteAuxiliarCadastro, obterClienteSupabase } from "../nucleo/cl
 import { traduzirErroSupabase } from "../nucleo/utilitarios.js";
 import { Usuario } from "../modelos/Usuario.js";
 
+const SELECT_USUARIO = `
+  *,
+  regional:regionais(id, nome, codigo, entidade_glpi)
+`;
+
 export class UsuarioServico {
-  async listarUsuarios() {
+  async listarUsuarios(regionalFiltroId = null) {
     const sb = obterClienteSupabase();
-    const { data, error } = await sb
-      .from("usuarios")
-      .select("*")
-      .order("criado_em", { ascending: true });
+    let consulta = sb.from("usuarios").select(SELECT_USUARIO).order("criado_em", { ascending: true });
+    if (regionalFiltroId) {
+      consulta = consulta.eq("regional_id", Number(regionalFiltroId));
+    }
+    const { data, error } = await consulta;
     if (error) throw new Error(traduzirErroSupabase(error));
     return (data || []).map((r) => Usuario.deRegistro(r));
   }
 
-  async criarUsuario({ nomeCompleto, email, senha, perfil }) {
+  async criarUsuario({ nomeCompleto, email, senha, perfil, regionalId }) {
     const clienteAuxiliar = criarClienteAuxiliarCadastro();
     const { data, error } = await clienteAuxiliar.auth.signUp({
       email: String(email || "").trim().toLowerCase(),
@@ -28,26 +34,31 @@ export class UsuarioServico {
     if (!data || !data.user) {
       throw new Error("Não foi possível criar o usuário.");
     }
-    // Por segurança, todo novo signUp nasce inativo e operador no trigger do banco.
-    // O Administrador logado (validado via RLS) ativa e define o perfil escolhido logo em seguida.
     return this.atualizarUsuario(data.user.id, {
       nomeCompleto,
       perfil,
+      regionalId,
       ativo: true,
     });
   }
 
-  async atualizarUsuario(id, { nomeCompleto, perfil, ativo }) {
+  async atualizarUsuario(id, { nomeCompleto, perfil, regionalId, ativo }) {
     const sb = obterClienteSupabase();
+    const perfilSeguro = ["super_admin", "admin", "operador"].includes(perfil) ? perfil : "operador";
+    const campos = {
+      nome_completo: String(nomeCompleto || "").trim(),
+      perfil: perfilSeguro,
+      ativo: Boolean(ativo),
+    };
+    if (regionalId !== undefined && regionalId !== null && regionalId !== "") {
+      campos.regional_id = Number(regionalId);
+    }
+
     const { data, error } = await sb
       .from("usuarios")
-      .update({
-        nome_completo: String(nomeCompleto || "").trim(),
-        perfil: perfil === "admin" ? "admin" : "operador",
-        ativo: Boolean(ativo),
-      })
+      .update(campos)
       .eq("id", id)
-      .select()
+      .select(SELECT_USUARIO)
       .single();
     if (error) throw new Error(traduzirErroSupabase(error));
     return Usuario.deRegistro(data);

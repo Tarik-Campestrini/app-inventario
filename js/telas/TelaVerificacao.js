@@ -68,7 +68,8 @@ export class TelaVerificacao {
             localEncontrado: obterElemento("div-local").value,
             observacao: obterElemento("div-obs").value,
           },
-          this.estado.usuarioAtual.id
+          this.estado.usuarioAtual.id,
+          this.estado.obterRegionalAtivaId()
         );
         this.modais.fechar("modal-divergencia");
         exibirAviso("Divergência registrada com sucesso!", "alerta");
@@ -86,8 +87,10 @@ export class TelaVerificacao {
   }
 
   async carregarPainel() {
+    const regionalId = this.estado.obterRegionalAtivaId();
+    if (!regionalId) return;
     try {
-      const resumo = await this.equipamentoServico.obterResumoPainel();
+      const resumo = await this.equipamentoServico.obterResumoPainel(regionalId);
       this.estado.localizacoes = resumo.localizacoes;
       this.estado.tipos = resumo.tipos;
 
@@ -165,7 +168,10 @@ export class TelaVerificacao {
     container.innerHTML = `<div class="cartao"><p>Consultando código <strong>${escaparHtml(limpo)}</strong>...</p></div>`;
 
     try {
-      const resultado = await this.equipamentoServico.consultarPorCodigo(limpo);
+      const resultado = await this.equipamentoServico.consultarPorCodigo(
+        limpo,
+        this.estado.obterRegionalAtivaId()
+      );
       this._renderizarCartaoVerificacao(resultado, idContainer, sessaoId, aoConferirSessao);
     } catch (err) {
       container.innerHTML = `<div class="alerta alerta-perigo">${escaparHtml(err.message)}</div>`;
@@ -364,7 +370,8 @@ export class TelaVerificacao {
             status: "ok",
             localEncontrado: eq.localizacao,
           },
-          this.estado.usuarioAtual.id
+          this.estado.usuarioAtual.id,
+          this.estado.obterRegionalAtivaId()
         );
         exibirAviso(`Patrimônio ${eq.patrimonio} confirmado como OK!`, "sucesso");
         if (sessaoId && aoConferirSessao) {

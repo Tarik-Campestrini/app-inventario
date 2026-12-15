@@ -3,7 +3,8 @@ import { escaparHtml, exibirAviso, formatarDataHora, obterElemento } from "../nu
 const LOTE_MOV = 60;
 
 export class TelaMovimentacoes {
-  constructor({ movimentacaoServico }) {
+  constructor({ estado, movimentacaoServico }) {
+    this.estado = estado;
     this.movimentacaoServico = movimentacaoServico;
     this._temporizador = null;
     this.limiteAtual = LOTE_MOV;
@@ -23,9 +24,12 @@ export class TelaMovimentacoes {
   }
 
   async carregar() {
+    const regionalId = this.estado.obterRegionalAtivaId();
+    if (!regionalId) return;
     try {
       const busca = obterElemento("busca-movimentacoes").value;
       const { itens, total } = await this.movimentacaoServico.listarMovimentacoesPaginado({
+        regionalId,
         busca,
         limite: this.limiteAtual,
       });

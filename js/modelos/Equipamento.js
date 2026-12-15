@@ -1,6 +1,12 @@
 export class Equipamento {
   constructor(dados = {}) {
     this.id = dados.id ?? null;
+    this.regionalId =
+      dados.regional_id !== undefined && dados.regional_id !== null
+        ? Number(dados.regional_id)
+        : dados.regionalId !== undefined && dados.regionalId !== null
+        ? Number(dados.regionalId)
+        : null;
     this.nome = String(dados.nome ?? "").trim();
     this.entidade = String(dados.entidade ?? "").trim();
     this.patrimonio = String(dados.patrimonio ?? "").trim();
@@ -51,8 +57,9 @@ export class Equipamento {
     return this.listaIps.find((ip) => /^\d{1,3}(\.\d{1,3}){3}$/.test(ip)) || this.listaIps[0] || "";
   }
 
-  paraBanco() {
-    return {
+  paraBanco(regionalIdOpcional = null) {
+    const regId = regionalIdOpcional ?? this.regionalId;
+    const base = {
       nome: this.nome,
       entidade: this.entidade,
       patrimonio: this.patrimonio,
@@ -67,6 +74,10 @@ export class Equipamento {
       conectividade_ip: this.conectividadeIp,
       observacoes: this.observacoes,
     };
+    if (regId !== null && regId !== undefined) {
+      base.regional_id = Number(regId);
+    }
+    return base;
   }
 
   static deRegistro(registro) {

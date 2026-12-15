@@ -110,6 +110,8 @@ export class AssistenteImportacao {
           {
             atualizarExistentes: obterElemento("importacao-atualizar").checked,
             nomeArquivo: this.arquivoCarregado.nomeArquivo,
+            regionalId: this.estado.obterRegionalAtivaId(),
+            entidadePadrao: (this.estado.regionalAtiva && this.estado.regionalAtiva.entidadeGlpi) || "",
           },
           this.equipamentoServico,
           this.estado.usuarioAtual.id,

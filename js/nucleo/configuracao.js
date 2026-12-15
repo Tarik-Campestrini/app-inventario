@@ -4,8 +4,8 @@
  * políticas de segurança RLS (banco/esquema_supabase.sql) estão ativadas.
  */
 export const CONFIGURACAO_SUPABASE = {
-  url: "",
-  chaveAnon: "",
+  url: "https://syebpgnjbtetzyzpaiqe.supabase.co",
+  chaveAnon: "sb_publishable_LYcljZmHedfU8NtbkN9GuA_FajS4efF",
 };
 
 const CHAVE_STORAGE = "patrimonioti_supabase_config";

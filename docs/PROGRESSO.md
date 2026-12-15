@@ -23,8 +23,8 @@
 
 ## Em Andamento / Próxima Ação do Usuário
 
-- [ ] Criar projeto gratuito no **Supabase** e executar o script `banco/esquema_supabase.sql` no SQL Editor.
-- [ ] Preencher `URL_SUPABASE` e `CHAVE_ANON_SUPABASE` em `js/nucleo/configuracao.js` (ou testar direto na tela inicial de configuração).
+- [x] Criar projeto gratuito no **Supabase** e executar o script `banco/esquema_supabase.sql` no SQL Editor.
+- [x] Preencher `url` e `chaveAnon` (Publishable key) em `js/nucleo/configuracao.js`.
 - [ ] Ativar o **GitHub Pages** nas configurações do repositório `Tarik-Campestrini/app-inventario`.
 - [ ] Criar a conta inicial de **Administrador** no primeiro acesso e validar todos os fluxos pelo celular no link `https://tarik-campestrini.github.io/app-inventario/`.
 

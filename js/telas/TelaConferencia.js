@@ -48,7 +48,13 @@ export class TelaConferencia {
       }
     });
 
-    obterElemento("lista-conferencias").addEventListener("click", (e) => {
+    obterElemento("lista-conferencias").addEventListener("click", async (e) => {
+      const btnExcluir = e.target.closest("[data-excluir-sessao-id]");
+      if (btnExcluir) {
+        e.stopPropagation();
+        await this.confirmarExclusaoSessao(Number(btnExcluir.dataset.excluirSessaoId), btnExcluir.dataset.excluirSessaoNome);
+        return;
+      }
       const cartao = e.target.closest("[data-sessao-id]");
       if (cartao) this.abrirDetalhe(Number(cartao.dataset.sessaoId));
     });
@@ -119,6 +125,33 @@ export class TelaConferencia {
         exibirAviso(err.message, "erro");
       }
     });
+
+    obterElemento("btn-excluir-conferencia").addEventListener("click", async () => {
+      if (!this.estado.detalheConferenciaAtiva) return;
+      const s = this.estado.detalheConferenciaAtiva.sessao;
+      await this.confirmarExclusaoSessao(s.id, s.nome);
+    });
+  }
+
+  async confirmarExclusaoSessao(sessaoId, nomeSessao = "") {
+    if (!this.estado.ehAdministrador()) {
+      exibirAviso("Apenas administradores podem excluir uma conferência.", "alerta");
+      return;
+    }
+    const rotulo = nomeSessao ? `"${nomeSessao}"` : `#${sessaoId}`;
+    if (!confirm(`Tem certeza que deseja excluir a conferência ${rotulo}?\nOs registros vinculados a esta sessão serão removidos.`)) {
+      return;
+    }
+    try {
+      await this.conferenciaServico.excluirSessao(sessaoId);
+      obterElemento("conferencia-item-ativo").innerHTML = "";
+      this.estado.sessaoConferenciaAtivaId = null;
+      this.estado.detalheConferenciaAtiva = null;
+      exibirAviso("Conferência excluída com sucesso!", "sucesso");
+      await this.carregarSessoes();
+    } catch (err) {
+      exibirAviso(err.message, "erro");
+    }
   }
 
   consultarItemNaSessao(codigo) {
@@ -145,13 +178,21 @@ export class TelaConferencia {
         lista.innerHTML = `<div class="estado-vazio">Nenhuma sessão de conferência criada ainda. Clique em "+ Nova Conferência" para começar.</div>`;
         return;
       }
+      const podeExcluir = this.estado.ehAdministrador();
       lista.innerHTML = sessoes
         .map(
           (s) => `
         <div class="item-equipamento" data-sessao-id="${s.id}">
           <div class="item-equipamento-topo">
             <div class="item-equipamento-titulo">${escaparHtml(s.nome)}</div>
-            <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
+            <div style="display:flex; gap:6px; align-items:center;">
+              <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
+              ${
+                podeExcluir
+                  ? `<button type="button" class="botao botao-perigo botao-pequeno" data-excluir-sessao-id="${s.id}" data-excluir-sessao-nome="${escaparHtml(s.nome)}">Excluir</button>`
+                  : ""
+              }
+            </div>
           </div>
           <div class="item-equipamento-meta">
             <span><strong>Escopo:</strong> ${escaparHtml(s.localFiltro || "Todos os locais")}</span>
@@ -209,6 +250,7 @@ export class TelaConferencia {
       obterElemento("btn-alternar-status-conferencia").textContent = s.estaAberta
         ? "Concluir Conferência"
         : "Reabrir";
+      obterElemento("btn-excluir-conferencia").classList.toggle("oculto", !this.estado.ehAdministrador());
       obterElemento("controles-leitura-conferencia").classList.toggle("oculto", !s.estaAberta);
 
       obterElemento("cont-conf-pend").textContent = detalhe.pendentes.length;

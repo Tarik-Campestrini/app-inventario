@@ -219,4 +219,10 @@ export class ConferenciaServico {
       .eq("id", sessaoId);
     if (error) throw new Error(traduzirErroSupabase(error));
   }
+
+  async excluirSessao(sessaoId) {
+    const sb = obterClienteSupabase();
+    const { error } = await sb.from("sessoes_conferencia").delete().eq("id", sessaoId);
+    if (error) throw new Error(traduzirErroSupabase(error));
+  }
 }

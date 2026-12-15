@@ -1,4 +1,4 @@
-const NOME_CACHE = "patrimonioti-v4";
+const NOME_CACHE = "patrimonioti-v5";
 const ARQUIVOS_BASE = [
   "./",
   "./index.html",

@@ -90,6 +90,7 @@ create index if not exists idx_itens_conferencia_equipamento
 create or replace function public.atualizar_data_equipamento()
 returns trigger
 language plpgsql
+set search_path = public
 as $$
 begin
   new.atualizado_em = now();
@@ -102,7 +103,10 @@ create trigger trg_equipamentos_atualizado_em
 before update on public.equipamentos
 for each row execute function public.atualizar_data_equipamento();
 
--- Promove automaticamente o primeiro usuário a Administrador; demais usam o perfil informado
+-- Segurança: apenas o 1º usuário nasce Admin ativo.
+-- Qualquer outro cadastro via signUp nasce SEMPRE como 'operador' e INATIVO (ativo = false),
+-- impedindo escalonamento de privilégio ou auto-cadastro não autorizado pela API pública.
+-- Somente um Administrador autenticado pode ativar ou promover usuários (via RLS).
 create or replace function public.criar_perfil_usuario_novo()
 returns trigger
 language plpgsql
@@ -111,18 +115,18 @@ set search_path = public
 as $$
 declare
   eh_primeiro boolean;
-  perfil_solicitado text;
+  perfil_inicial text;
+  ativo_inicial boolean;
   nome_informado text;
 begin
   select not exists (select 1 from public.usuarios) into eh_primeiro;
 
   if eh_primeiro then
-    perfil_solicitado := 'admin';
+    perfil_inicial := 'admin';
+    ativo_inicial := true;
   else
-    perfil_solicitado := coalesce(new.raw_user_meta_data ->> 'perfil', 'operador');
-    if perfil_solicitado not in ('admin', 'operador') then
-      perfil_solicitado := 'operador';
-    end if;
+    perfil_inicial := 'operador';
+    ativo_inicial := false;
   end if;
 
   nome_informado := nullif(trim(coalesce(new.raw_user_meta_data ->> 'nome_completo', '')), '');
@@ -131,7 +135,7 @@ begin
   end if;
 
   insert into public.usuarios (id, email, nome_completo, perfil, ativo)
-  values (new.id, lower(new.email), nome_informado, perfil_solicitado, true)
+  values (new.id, lower(new.email), nome_informado, perfil_inicial, ativo_inicial)
   on conflict (id) do nothing;
 
   return new;

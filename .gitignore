@@ -4,4 +4,12 @@ __pycache__/
 data/
 certs/
 .env
+.env.*
+*.pem
+*.key
+*.db
+*.sqlite
+*.sqlite3
 .pytest_cache/
+.DS_Store
+Thumbs.db

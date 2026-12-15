@@ -21,7 +21,6 @@ export class UsuarioServico {
       options: {
         data: {
           nome_completo: String(nomeCompleto || "").trim(),
-          perfil: perfil === "admin" ? "admin" : "operador",
         },
       },
     });
@@ -29,7 +28,13 @@ export class UsuarioServico {
     if (!data || !data.user) {
       throw new Error("Não foi possível criar o usuário.");
     }
-    return data.user;
+    // Por segurança, todo novo signUp nasce inativo e operador no trigger do banco.
+    // O Administrador logado (validado via RLS) ativa e define o perfil escolhido logo em seguida.
+    return this.atualizarUsuario(data.user.id, {
+      nomeCompleto,
+      perfil,
+      ativo: true,
+    });
   }
 
   async atualizarUsuario(id, { nomeCompleto, perfil, ativo }) {

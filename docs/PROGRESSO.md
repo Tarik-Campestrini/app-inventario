@@ -17,6 +17,7 @@
 - [x] Modelagem e criação do esquema SQL 100% em português (`banco/esquema_supabase.sql`) com tabelas `usuarios`, `equipamentos`, `movimentacoes`, `sessoes_conferencia` e `itens_conferencia`, índices, triggers e políticas RLS.
 - [x] Separação modular do código em pastas e classes em português (`js/nucleo/`, `js/modelos/`, `js/servicos/`, `js/componentes/`, `js/telas/` e `estilos/`).
 - [x] Implementação de importação e exportação Excel (`.xlsx`) e CSV (`.csv`) diretamente no navegador via SheetJS (`PlanilhaServico`).
+- [x] Auditoria de segurança: validação de `.gitignore`/histórico Git (0 segredos vazados) e blindagem do trigger de cadastro contra escalonamento de privilégio (novos cadastros via API nascem inativos até aprovação do Admin).
 - [x] Configuração de workflow automático do GitHub Pages (`.github/workflows/deploy-pages.yml`).
 
 ---

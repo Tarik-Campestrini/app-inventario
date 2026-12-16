@@ -23,6 +23,14 @@ export class TelaConferencia {
   _vincularEventos() {
     obterElemento("btn-nova-conferencia").addEventListener("click", () => {
       obterElemento("conf-nome").value = "";
+      const selTipo = obterElemento("conf-tipo");
+      selTipo.innerHTML =
+        `<option value="">Todos os equipamentos</option>` +
+        `<option value="__COMPUTADORES__">Computadores (Desktop + Notebook + Mini PC)</option>` +
+        (this.estado.tipos || [])
+          .map((t) => `<option value="${escaparHtml(t)}">${escaparHtml(t)}</option>`)
+          .join("");
+      selTipo.value = "";
       const selLocal = obterElemento("conf-local");
       selLocal.innerHTML =
         `<option value="">Todos os locais da regional</option>` +
@@ -40,6 +48,7 @@ export class TelaConferencia {
         const criada = await this.conferenciaServico.criarSessao(
           {
             nome: obterElemento("conf-nome").value,
+            tipoFiltro: obterElemento("conf-tipo").value,
             localFiltro: obterElemento("conf-local").value,
             observacoes: obterElemento("conf-obs").value,
           },
@@ -48,6 +57,7 @@ export class TelaConferencia {
         );
         this.modais.fechar("modal-conferencia");
         obterElemento("conf-nome").value = "";
+        obterElemento("conf-tipo").value = "";
         obterElemento("conf-local").value = "";
         obterElemento("conf-obs").value = "";
         exibirAviso("Sessão de conferência iniciada!", "sucesso");
@@ -210,7 +220,8 @@ export class TelaConferencia {
             </div>
           </div>
           <div class="item-equipamento-meta">
-            <span><strong>Escopo:</strong> ${escaparHtml(s.localFiltro || "Todos os locais")}</span>
+            <span><strong>Tipo:</strong> ${escaparHtml(s.rotuloTipoFiltro)}</span>
+            <span><strong>Local:</strong> ${escaparHtml(s.localFiltro || "Todos os locais")}</span>
             <span><strong>Criada:</strong> ${formatarDataHora(s.criadoEm)}</span>
           </div>
           <div class="barra-progresso"><div class="barra-progresso-preenchimento" style="width:${s.percentualLarguraBarra}%"></div></div>
@@ -251,7 +262,7 @@ export class TelaConferencia {
           <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
         </div>
         <p style="font-size: 0.86rem; color: #64748b; margin-top: 4px;">
-          Local: <strong>${escaparHtml(s.localFiltro || "Todos os locais")}</strong> • Criada por ${escaparHtml(s.criadoPorNome || "—")} em ${formatarDataHora(s.criadoEm)}
+          Tipo: <strong>${escaparHtml(s.rotuloTipoFiltro)}</strong> • Local: <strong>${escaparHtml(s.localFiltro || "Todos os locais")}</strong> • Criada por ${escaparHtml(s.criadoPorNome || "—")} em ${formatarDataHora(s.criadoEm)}
         </p>
         <div class="barra-progresso" style="margin-top: 10px;"><div class="barra-progresso-preenchimento" style="width:${s.percentualLarguraBarra}%"></div></div>
         <div class="item-equipamento-meta">

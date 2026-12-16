@@ -6,6 +6,7 @@ import {
   seloStatusConferencia,
   seloStatusEquipamento,
 } from "../nucleo/utilitarios.js";
+import { equipamentoCombinaTipo } from "../modelos/SessaoConferencia.js";
 
 export class TelaVerificacao {
   constructor({
@@ -227,8 +228,22 @@ export class TelaVerificacao {
         ? eq.listaIps.map((ip) => `<div class="mono" style="font-size:0.84rem;">${escaparHtml(ip)}</div>`).join("")
         : "Não informado";
 
+    const sessaoAtiva =
+      sessaoId && this.estado.detalheConferenciaAtiva && Number(this.estado.detalheConferenciaAtiva.sessao.id) === Number(sessaoId)
+        ? this.estado.detalheConferenciaAtiva.sessao
+        : null;
+    const foraDoTipoSessao =
+      sessaoAtiva && sessaoAtiva.tipoFiltro && !equipamentoCombinaTipo(eq.tipo, sessaoAtiva.tipoFiltro);
+
     container.innerHTML = `
       <div class="cartao cartao-verificacao">
+        ${
+          foraDoTipoSessao
+            ? `<div class="alerta alerta-aviso" style="margin-bottom: 12px;">
+                <strong>Atenção:</strong> este equipamento é do tipo <strong>${escaparHtml(eq.tipo || "Outro")}</strong> e está fora do filtro desta conferência (<strong>${escaparHtml(sessaoAtiva.rotuloTipoFiltro)}</strong>).
+              </div>`
+            : ""
+        }
         <div class="verificacao-cabecalho">
           <div>
             <span class="etiqueta-patrimonio">${escaparHtml(eq.patrimonio)}</span>
@@ -382,6 +397,7 @@ export class TelaVerificacao {
             sessaoId,
             status: "ok",
             localEncontrado: eq.localizacao,
+            tipoEquipamento: eq.tipo,
           },
           this.estado.usuarioAtual.id,
           this.estado.obterRegionalAtivaId()

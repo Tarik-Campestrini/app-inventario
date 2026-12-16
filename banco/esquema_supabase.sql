@@ -82,6 +82,7 @@ create table if not exists public.sessoes_conferencia (
   regional_id bigint not null references public.regionais (id) on delete restrict,
   nome text not null,
   local_filtro text not null default '',
+  tipo_filtro text not null default '',
   status text not null default 'aberta' check (status in ('aberta', 'concluida')),
   observacoes text not null default '',
   criado_por_id uuid references public.usuarios (id) on delete set null,
@@ -121,6 +122,7 @@ alter table public.equipamentos add constraint equipamentos_status_check check (
 
 alter table public.movimentacoes add column if not exists regional_id bigint references public.regionais (id) on delete restrict;
 alter table public.sessoes_conferencia add column if not exists regional_id bigint references public.regionais (id) on delete restrict;
+alter table public.sessoes_conferencia add column if not exists tipo_filtro text not null default '';
 alter table public.itens_conferencia add column if not exists regional_id bigint references public.regionais (id) on delete restrict;
 
 -- Vincula registros antigos sem regional_id à 'ERG Registro' e promove o primeiro admin existente a super_admin
@@ -625,6 +627,7 @@ returns table (
   id bigint,
   nome text,
   local_filtro text,
+  tipo_filtro text,
   status text,
   observacoes text,
   criado_por_id uuid,
@@ -660,6 +663,7 @@ begin
     s.id,
     s.nome,
     s.local_filtro,
+    s.tipo_filtro,
     s.status,
     s.observacoes,
     s.criado_por_id,
@@ -675,6 +679,14 @@ begin
           s.local_filtro = ''
           or lower(trim(s.local_filtro)) in ('todos', 'todas', 'todos os locais', 'todos os ativos', 'geral')
           or e.localizacao ilike '%' || s.local_filtro || '%'
+        )
+        and (
+          coalesce(trim(s.tipo_filtro), '') = ''
+          or (
+            s.tipo_filtro = '__COMPUTADORES__'
+            and lower(e.tipo) in ('desktop', 'notebook', 'mini pc', 'all-in-one', 'computador')
+          )
+          or lower(e.tipo) = lower(trim(s.tipo_filtro))
         )
     ) as total_esperado,
     (
@@ -696,6 +708,14 @@ begin
             s.local_filtro = ''
             or lower(trim(s.local_filtro)) in ('todos', 'todas', 'todos os locais', 'todos os ativos', 'geral')
             or e.localizacao ilike '%' || s.local_filtro || '%'
+          )
+          and (
+            coalesce(trim(s.tipo_filtro), '') = ''
+            or (
+              s.tipo_filtro = '__COMPUTADORES__'
+              and lower(e.tipo) in ('desktop', 'notebook', 'mini pc', 'all-in-one', 'computador')
+            )
+            or lower(e.tipo) = lower(trim(s.tipo_filtro))
           )
           and not exists (
             select 1 from ultimos_itens ui

@@ -10,10 +10,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=24" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=24" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=24" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=24" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=25" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=25" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=25" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=25" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -648,7 +648,14 @@
       <form id="form-nova-conferencia">
         <div class="grupo-campo">
           <label for="conf-nome">Nome da Conferência *</label>
-          <input id="conf-nome" class="campo" required placeholder="Ex: Inventário TI — Dezembro/2026" />
+          <input id="conf-nome" class="campo" required placeholder="Ex: Inventário Computadores — Dezembro/2026" />
+        </div>
+        <div class="grupo-campo">
+          <label for="conf-tipo">O que será conferido (Tipo de Equipamento)</label>
+          <select id="conf-tipo" class="campo">
+            <option value="">Todos os equipamentos</option>
+            <option value="__COMPUTADORES__">Computadores (Desktop + Notebook + Mini PC)</option>
+          </select>
         </div>
         <div class="grupo-campo">
           <label for="conf-local">Filtrar por Local</label>
@@ -965,6 +972,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=24"></script>
+  <script type="module" src="./js/principal.js?v=25"></script>
 </body>
 </html>

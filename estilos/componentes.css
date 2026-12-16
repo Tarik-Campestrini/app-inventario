@@ -371,18 +371,6 @@
   box-shadow: 0 6px 18px rgba(29, 78, 216, 0.09);
 }
 
-.item-equipamento.card-eq {
-  border-left: 4px solid var(--cor-primaria);
-}
-
-.item-equipamento.card-eq.status-conf-ok {
-  border-left-color: #16a34a;
-}
-
-.item-equipamento.card-eq.status-conf-divergente {
-  border-left-color: #dc2626;
-}
-
 .card-eq-cabecalho {
   display: flex;
   align-items: center;

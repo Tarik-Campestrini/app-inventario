@@ -332,15 +332,9 @@ export class TelaEquipamentos {
         return;
       }
       lista.innerHTML = resp.itens
-        .map((eq) => {
-          const classeStatus =
-            eq.ultimaConferenciaStatus === "ok"
-              ? "status-conf-ok"
-              : eq.ultimaConferenciaStatus === "divergente"
-              ? "status-conf-divergente"
-              : "status-conf-pendente";
-          return `
-        <div class="item-equipamento card-eq ${classeStatus}" data-eq-id="${eq.id}">
+        .map(
+          (eq) => `
+        <div class="item-equipamento card-eq" data-eq-id="${eq.id}">
           <div class="card-eq-cabecalho">
             <div class="card-eq-identidade">
               <span class="etiqueta-patrimonio">${escaparHtml(eq.patrimonio)}</span>
@@ -392,8 +386,8 @@ export class TelaEquipamentos {
             </button>
           </div>
         </div>
-      `;
-        })
+      `
+        )
         .join("");
     } catch (err) {
       exibirAviso(err.message, "erro");

@@ -834,8 +834,9 @@ export class PlanilhaServico {
     this.exportarGlpiCsv(equipamentos);
   }
 
-  exportarRelatorioConferenciaExcel(detalhe) {
+  exportarRelatorioConferenciaExcel(detalhe, nomeRegional = "") {
     const XLSX = obterXlsx();
+    const s = detalhe.sessao;
     const mapaConf = new Map(detalhe.conferidos.map((c) => [c.equipamentoId, c]));
     const vistos = new Set();
     const linhas = [];
@@ -877,9 +878,28 @@ export class PlanilhaServico {
       });
     }
 
+    const linhasResumo = [
+      { Campo: "Conferência", Valor: s.nome || `#${s.id}` },
+      { Campo: "Regional", Valor: nomeRegional || "—" },
+      { Campo: "Status", Valor: s.estaAberta ? "Em andamento" : "Concluída" },
+      { Campo: "Tipo Filtrado", Valor: s.rotuloTipoFiltro || "Todos os equipamentos" },
+      { Campo: "Local Filtrado", Valor: s.localFiltro || "Todos os locais" },
+      { Campo: "Criada por", Valor: s.criadoPorNome || "—" },
+      { Campo: "Criada em", Valor: s.criadoEm ? formatarDataHora(s.criadoEm) : "—" },
+      { Campo: "Concluída em", Valor: s.concluidaEm ? formatarDataHora(s.concluidaEm) : "—" },
+      { Campo: "Total Esperado", Valor: s.totalEsperado },
+      { Campo: "Conferidos OK", Valor: s.totalOk },
+      { Campo: "Divergentes", Valor: s.totalDivergente },
+      { Campo: "Pendentes", Valor: s.totalPendente },
+      { Campo: "Progresso", Valor: s.percentualFormatado },
+      { Campo: "Observações", Valor: s.observacoes || "" },
+    ];
+
     const pasta = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhasResumo), "Resumo");
     XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhas), "Conferencia");
-    XLSX.writeFile(pasta, `conferencia_${detalhe.sessao.id}_${sufixoDataArquivo()}.xlsx`);
+    const slugNome = (normalizarCabecalho(s.nome) || `sessao_${s.id}`).slice(0, 40);
+    XLSX.writeFile(pasta, `conferencia_${slugNome}_${sufixoDataArquivo()}.xlsx`);
   }
 
   // =========================================================================

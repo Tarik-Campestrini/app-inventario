@@ -134,13 +134,7 @@ export class TelaConferencia {
       }
     });
 
-    obterElemento("lista-conferencias").addEventListener("click", async (e) => {
-      const btnExcluir = e.target.closest("[data-excluir-sessao-id]");
-      if (btnExcluir) {
-        e.stopPropagation();
-        await this.confirmarExclusaoSessao(Number(btnExcluir.dataset.excluirSessaoId), btnExcluir.dataset.excluirSessaoNome);
-        return;
-      }
+    obterElemento("lista-conferencias").addEventListener("click", (e) => {
       const cartao = e.target.closest("[data-sessao-id]");
       if (cartao) this.abrirDetalhe(Number(cartao.dataset.sessaoId));
     });
@@ -198,8 +192,9 @@ export class TelaConferencia {
     obterElemento("btn-exportar-conferencia").addEventListener("click", () => {
       if (!this.estado.detalheConferenciaAtiva) return;
       try {
-        this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva);
-        exibirAviso("Relatório Excel da conferência gerado!", "sucesso");
+        const nomeReg = (this.estado.regionalAtiva && this.estado.regionalAtiva.nome) || "";
+        this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva, nomeReg);
+        exibirAviso("Relatório Excel da conferência salvo!", "sucesso");
       } catch (err) {
         exibirAviso(err.message, "erro");
       }
@@ -211,8 +206,14 @@ export class TelaConferencia {
       const novoStatus = aberta ? "concluida" : "aberta";
       try {
         await this.conferenciaServico.alterarStatusSessao(this.estado.sessaoConferenciaAtivaId, novoStatus);
-        exibirAviso(aberta ? "Conferência concluída!" : "Conferência reaberta!", "sucesso");
         await this.abrirDetalhe(this.estado.sessaoConferenciaAtivaId);
+        if (aberta && this.estado.detalheConferenciaAtiva) {
+          const nomeReg = (this.estado.regionalAtiva && this.estado.regionalAtiva.nome) || "";
+          this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva, nomeReg);
+          exibirAviso("Conferência concluída! Relatório Excel baixado automaticamente.", "sucesso");
+        } else {
+          exibirAviso("Conferência reaberta!", "sucesso");
+        }
       } catch (err) {
         exibirAviso(err.message, "erro");
       }
@@ -270,26 +271,19 @@ export class TelaConferencia {
         lista.innerHTML = `<div class="estado-vazio">Nenhuma sessão de conferência criada ainda. Clique em "+ Nova Conferência" para começar.</div>`;
         return;
       }
-      const podeExcluir = this.estado.ehAdministrador();
       lista.innerHTML = sessoes
         .map(
           (s) => `
         <div class="item-equipamento" data-sessao-id="${s.id}">
           <div class="item-equipamento-topo">
             <div class="item-equipamento-titulo">${escaparHtml(s.nome)}</div>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
-              ${
-                podeExcluir
-                  ? `<button type="button" class="botao botao-perigo botao-pequeno" data-excluir-sessao-id="${s.id}" data-excluir-sessao-nome="${escaparHtml(s.nome)}">Excluir</button>`
-                  : ""
-              }
-            </div>
+            <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
           </div>
           <div class="item-equipamento-meta">
             <span><strong>Tipo:</strong> ${escaparHtml(s.rotuloTipoFiltro)}</span>
             <span><strong>Local:</strong> ${escaparHtml(s.localFiltro || "Todos os locais")}</span>
             <span><strong>Criada:</strong> ${formatarDataHora(s.criadoEm)}</span>
+            ${s.concluidaEm ? `<span><strong>Concluída:</strong> ${formatarDataHora(s.concluidaEm)}</span>` : ""}
           </div>
           <div class="barra-progresso"><div class="barra-progresso-preenchimento" style="width:${s.percentualLarguraBarra}%"></div></div>
           <div class="item-equipamento-meta">
@@ -329,7 +323,7 @@ export class TelaConferencia {
           <span class="selo ${s.estaAberta ? "selo-info" : "selo-ok"}">${s.estaAberta ? "Em andamento" : "Concluída"}</span>
         </div>
         <p style="font-size: 0.86rem; color: #64748b; margin-top: 4px;">
-          Tipo: <strong>${escaparHtml(s.rotuloTipoFiltro)}</strong> • Local: <strong>${escaparHtml(s.localFiltro || "Todos os locais")}</strong> • Criada por ${escaparHtml(s.criadoPorNome || "—")} em ${formatarDataHora(s.criadoEm)}
+          Tipo: <strong>${escaparHtml(s.rotuloTipoFiltro)}</strong> • Local: <strong>${escaparHtml(s.localFiltro || "Todos os locais")}</strong> • Criada por ${escaparHtml(s.criadoPorNome || "—")} em ${formatarDataHora(s.criadoEm)}${s.concluidaEm ? ` • Concluída em ${formatarDataHora(s.concluidaEm)}` : ""}
         </p>
         <div class="barra-progresso" style="margin-top: 10px;"><div class="barra-progresso-preenchimento" style="width:${s.percentualLarguraBarra}%"></div></div>
         <div class="item-equipamento-meta">

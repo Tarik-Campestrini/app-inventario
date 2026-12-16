@@ -1,13 +1,13 @@
-const NOME_CACHE = "patrimonioti-v27";
+const NOME_CACHE = "patrimonioti-v28";
 const ARQUIVOS_BASE = [
   "./",
   "./index.html",
   "./manifest.json",
   "./imagens/icone.svg",
-  "./estilos/variaveis.css?v=27",
-  "./estilos/layout.css?v=27",
-  "./estilos/componentes.css?v=27",
-  "./estilos/leitor_camera.css?v=27",
+  "./estilos/variaveis.css?v=28",
+  "./estilos/layout.css?v=28",
+  "./estilos/componentes.css?v=28",
+  "./estilos/leitor_camera.css?v=28",
   "./vendor/supabase.min.js",
   "./vendor/xlsx.full.min.js",
   "./vendor/zxing-reader.js",

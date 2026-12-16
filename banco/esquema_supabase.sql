@@ -569,6 +569,12 @@ create policy "itens_conferencia_edicao"
   using (public.usuario_tem_acesso_regional(regional_id))
   with check (public.usuario_tem_acesso_regional(regional_id));
 
+drop policy if exists "itens_conferencia_exclusao_admin" on public.itens_conferencia;
+create policy "itens_conferencia_exclusao_admin"
+  on public.itens_conferencia for delete
+  to authenticated
+  using (public.usuario_eh_admin() and public.usuario_tem_acesso_regional(regional_id));
+
 -- 6. FUNÇÕES RPC MULTI-TENANT DE ALTA PERFORMANCE
 -- ----------------------------------------------------------------------------
 

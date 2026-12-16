@@ -10,10 +10,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=31" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=31" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=31" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=31" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=32" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=32" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=32" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=32" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -370,8 +370,28 @@
 
           <!-- Sub-aba 4: Manutenção / Limpeza de Base -->
           <div id="admin-secao-manutencao" class="subsecao-admin oculto">
+            <div class="caixa-secao-importacao" style="margin-bottom: 18px;">
+              <div style="font-weight: 700; font-size: 0.94rem; margin-bottom: 6px; color: #1e3a8a;">
+                Zerar Conferências da Regional (não apaga equipamentos)
+              </div>
+              <p style="font-size: 0.84rem; color: #475569; margin-bottom: 12px;">
+                Use para reiniciar os contadores (<strong>Conferidos OK / Divergentes / Sem Conferência</strong>) antes de começar um novo inventário ou limpar testes.
+              </p>
+              <form id="form-manutencao-zerar-conferencia">
+                <div class="grupo-campo">
+                  <label for="manut-conf-regional">Regional Alvo *</label>
+                  <select id="manut-conf-regional" class="campo" required></select>
+                </div>
+                <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.86rem; color:#334155; cursor:pointer; margin: 2px 0 12px;">
+                  <input type="checkbox" id="manut-conf-excluir-sessoes" checked style="margin-top:3px; width:16px; height:16px; accent-color: var(--cor-primaria);" />
+                  <span>Também excluir o histórico de sessões de conferência desta regional (ideal para limpar testes).</span>
+                </label>
+                <button type="submit" class="botao botao-alerta" id="btn-zerar-conferencia-regional">Zerar Conferências da Regional</button>
+              </form>
+            </div>
+
             <div class="alerta alerta-aviso">
-              <strong>Atenção:</strong> use esta ferramenta quando precisar limpar uma categoria (ex.: Computadores) de uma regional específica antes de subir uma nova planilha. A ação não afeta as demais regionais.
+              <strong>Atenção (exclusão de equipamentos):</strong> use a ferramenta abaixo apenas quando precisar apagar equipamentos de uma categoria (ex.: Computadores) de uma regional específica antes de subir uma nova planilha. A ação não afeta as demais regionais.
             </div>
             <form id="form-manutencao-limpeza">
               <div class="linha-formulario">
@@ -665,6 +685,10 @@
           <label for="conf-obs">Observações</label>
           <textarea id="conf-obs" class="campo" rows="2"></textarea>
         </div>
+        <label style="display:flex; align-items:flex-start; gap:8px; font-size:0.85rem; color:#334155; cursor:pointer; margin: 2px 0 14px;">
+          <input type="checkbox" id="conf-zerar-status" style="margin-top:3px; width:16px; height:16px; accent-color: var(--cor-primaria);" />
+          <span>Zerar status <strong>Conferido OK / Divergente</strong> anterior dos equipamentos selecionados (recomendado ao iniciar um novo inventário).</span>
+        </label>
         <button type="submit" class="botao botao-primario botao-bloco">Iniciar Conferência</button>
       </form>
     </div>
@@ -1009,6 +1033,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=31"></script>
+  <script type="module" src="./js/principal.js?v=32"></script>
 </body>
 </html>

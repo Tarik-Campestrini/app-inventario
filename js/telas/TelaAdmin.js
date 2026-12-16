@@ -11,17 +11,21 @@ export class TelaAdmin {
     regionalServico,
     usuarioServico,
     equipamentoServico,
+    conferenciaServico,
     modais,
     aoSelecionarRegional,
     aoAtualizarRegionais,
+    aoAtualizarGeral,
   }) {
     this.estado = estado;
     this.regionalServico = regionalServico;
     this.usuarioServico = usuarioServico;
     this.equipamentoServico = equipamentoServico;
+    this.conferenciaServico = conferenciaServico;
     this.modais = modais;
     this.aoSelecionarRegional = aoSelecionarRegional;
     this.aoAtualizarRegionais = aoAtualizarRegionais;
+    this.aoAtualizarGeral = aoAtualizarGeral;
 
     this.subAbaAtual = "visao-geral";
     this._resumoRegionais = [];
@@ -144,6 +148,39 @@ export class TelaAdmin {
       }
     });
 
+    // Manutenção da Regional — Zerar Conferências (sem apagar equipamentos)
+    obterElemento("form-manutencao-zerar-conferencia").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const regId = Number(obterElemento("manut-conf-regional").value);
+      const reg = this.estado.regionaisDisponiveis.find((r) => r.id === regId);
+      if (!reg) {
+        exibirAviso("Selecione uma regional válida.", "alerta");
+        return;
+      }
+      const excluirSessoes = obterElemento("manut-conf-excluir-sessoes").checked;
+      const resumoAcao = excluirSessoes
+        ? `Zerar o status "Conferido OK / Divergente" de TODOS os equipamentos e excluir as sessões de conferência de "${reg.nome}"?`
+        : `Zerar apenas o status "Conferido OK / Divergente" dos equipamentos de "${reg.nome}" (mantendo as sessões salvas)?`;
+      if (!confirm(`${resumoAcao}\n\nNenhum equipamento será apagado.`)) {
+        return;
+      }
+
+      const btn = obterElemento("btn-zerar-conferencia-regional");
+      btn.disabled = true;
+      btn.textContent = "Zerando conferências...";
+      try {
+        await this.conferenciaServico.zerarConferenciasRegional(regId, excluirSessoes);
+        exibirAviso(`Conferências de ${reg.nome} zeradas com sucesso!`, "sucesso");
+        if (this.aoAtualizarGeral) this.aoAtualizarGeral();
+        await this._carregarVisaoGeral();
+      } catch (err) {
+        exibirAviso(err.message, "erro");
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Zerar Conferências da Regional";
+      }
+    });
+
     // Manutenção da Regional (Limpeza controlada)
     obterElemento("manut-regional").addEventListener("change", () => {
       obterElemento("manut-confirmacao").value = "";
@@ -231,6 +268,13 @@ export class TelaAdmin {
     if (valorPrevio && regionais.some((r) => String(r.id) === String(valorPrevio))) {
       filtroUsr.value = valorPrevio;
     }
+
+    const selManutConf = obterElemento("manut-conf-regional");
+    selManutConf.innerHTML = regionais
+      .map((r) => `<option value="${r.id}">${escaparHtml(r.nome)}</option>`)
+      .join("");
+    if (regAtivaId) selManutConf.value = String(regAtivaId);
+    selManutConf.disabled = !ehSuper;
 
     const selManut = obterElemento("manut-regional");
     selManut.innerHTML = regionais

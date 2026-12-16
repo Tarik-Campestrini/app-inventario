@@ -14,13 +14,14 @@ import {
 const LOTE_EXIBICAO = 50;
 
 export class TelaConferencia {
-  constructor({ estado, conferenciaServico, planilhaServico, leitorCamera, modais, telaVerificacao }) {
+  constructor({ estado, conferenciaServico, planilhaServico, leitorCamera, modais, telaVerificacao, aoAtualizarGeral }) {
     this.estado = estado;
     this.conferenciaServico = conferenciaServico;
     this.planilhaServico = planilhaServico;
     this.leitorCamera = leitorCamera;
     this.modais = modais;
     this.telaVerificacao = telaVerificacao;
+    this.aoAtualizarGeral = aoAtualizarGeral;
     this.limiteVisivel = LOTE_EXIBICAO;
     this.tiposSelecionadosModal = new Set();
     this._vincularEventos();
@@ -105,21 +106,35 @@ export class TelaConferencia {
           .join("");
       selLocal.value = "";
       obterElemento("conf-obs").value = "";
+      obterElemento("conf-zerar-status").checked = false;
       this.modais.abrir("modal-conferencia");
     });
 
     obterElemento("form-nova-conferencia").addEventListener("submit", async (e) => {
       e.preventDefault();
       try {
+        const regionalId = this.estado.obterRegionalAtivaId();
+        const tipoFiltro = serializarFiltrosTipo(Array.from(this.tiposSelecionadosModal));
+        const localFiltro = obterElemento("conf-local").value;
+        const zerarStatus = obterElemento("conf-zerar-status").checked;
+
+        if (zerarStatus) {
+          await this.conferenciaServico.zerarStatusConferenciaPorEscopo({
+            regionalId,
+            localFiltro,
+            tipoFiltro,
+          });
+        }
+
         const criada = await this.conferenciaServico.criarSessao(
           {
             nome: obterElemento("conf-nome").value,
-            tipoFiltro: serializarFiltrosTipo(Array.from(this.tiposSelecionadosModal)),
-            localFiltro: obterElemento("conf-local").value,
+            tipoFiltro,
+            localFiltro,
             observacoes: obterElemento("conf-obs").value,
           },
           this.estado.usuarioAtual.id,
-          this.estado.obterRegionalAtivaId()
+          regionalId
         );
         this.modais.fechar("modal-conferencia");
         obterElemento("conf-nome").value = "";
@@ -127,7 +142,14 @@ export class TelaConferencia {
         this._renderizarOpcoesTipoModal();
         obterElemento("conf-local").value = "";
         obterElemento("conf-obs").value = "";
-        exibirAviso("Sessão de conferência iniciada!", "sucesso");
+        obterElemento("conf-zerar-status").checked = false;
+        exibirAviso(
+          zerarStatus
+            ? "Sessão iniciada com status anterior dos equipamentos zerado!"
+            : "Sessão de conferência iniciada!",
+          "sucesso"
+        );
+        if (zerarStatus && this.aoAtualizarGeral) this.aoAtualizarGeral();
         await this.abrirDetalhe(criada.id);
       } catch (err) {
         exibirAviso(err.message, "erro");
@@ -299,7 +321,8 @@ export class TelaConferencia {
       obterElemento("conferencia-item-ativo").innerHTML = "";
       this.estado.sessaoConferenciaAtivaId = null;
       this.estado.detalheConferenciaAtiva = null;
-      exibirAviso("Conferência excluída com sucesso!", "sucesso");
+      exibirAviso("Conferência excluída e contadores atualizados!", "sucesso");
+      if (this.aoAtualizarGeral) this.aoAtualizarGeral();
       await this.carregarSessoes();
     } catch (err) {
       exibirAviso(err.message, "erro");

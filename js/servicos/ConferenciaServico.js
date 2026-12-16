@@ -353,7 +353,117 @@ export class ConferenciaServico {
 
   async excluirSessao(sessaoId) {
     const sb = obterClienteSupabase();
+
+    // Captura quais equipamentos foram conferidos nesta sessão para recalcular o selo após a exclusão
+    let idsAfetados = [];
+    try {
+      const { data: itens } = await sb
+        .from("itens_conferencia")
+        .select("equipamento_id")
+        .eq("sessao_id", sessaoId);
+      idsAfetados = Array.from(new Set((itens || []).map((i) => Number(i.equipamento_id)).filter(Boolean)));
+    } catch {}
+
     const { error } = await sb.from("sessoes_conferencia").delete().eq("id", sessaoId);
     if (error) throw new Error(traduzirErroSupabase(error));
+
+    if (idsAfetados.length > 0) {
+      await this._recalcularUltimaConferenciaEquipamentos(idsAfetados);
+    }
+  }
+
+  async _recalcularUltimaConferenciaEquipamentos(equipamentoIds) {
+    const sb = obterClienteSupabase();
+    const ids = Array.from(new Set((equipamentoIds || []).map(Number).filter(Boolean)));
+    if (ids.length === 0) return;
+
+    const LOTE = 150;
+    for (let i = 0; i < ids.length; i += LOTE) {
+      const fatia = ids.slice(i, i + LOTE);
+      const { data: restantes } = await sb
+        .from("itens_conferencia")
+        .select("equipamento_id, status, conferido_em, usuario_id")
+        .in("equipamento_id", fatia)
+        .order("conferido_em", { ascending: false })
+        .order("id", { ascending: false });
+
+      const maisRecente = new Map();
+      for (const r of restantes || []) {
+        const eqId = Number(r.equipamento_id);
+        if (!maisRecente.has(eqId)) maisRecente.set(eqId, r);
+      }
+
+      const idsParaZerar = fatia.filter((id) => !maisRecente.has(id));
+      if (idsParaZerar.length > 0) {
+        await sb
+          .from("equipamentos")
+          .update({
+            ultima_conferencia_status: null,
+            ultima_conferencia_em: null,
+            ultima_conferencia_por_id: null,
+          })
+          .in("id", idsParaZerar);
+      }
+
+      for (const [eqId, ultimo] of maisRecente.entries()) {
+        await sb
+          .from("equipamentos")
+          .update({
+            ultima_conferencia_status: ultimo.status,
+            ultima_conferencia_em: ultimo.conferido_em,
+            ultima_conferencia_por_id: ultimo.usuario_id,
+          })
+          .eq("id", eqId);
+      }
+    }
+  }
+
+  async zerarStatusConferenciaPorEscopo({ regionalId, localFiltro = "", tipoFiltro = "" }) {
+    const sb = obterClienteSupabase();
+    const filtroLocal = normalizarFiltroLocal(localFiltro);
+    const tiposSql = expandirTiposSql(tipoFiltro);
+
+    let consulta = sb
+      .from("equipamentos")
+      .update({
+        ultima_conferencia_status: null,
+        ultima_conferencia_em: null,
+        ultima_conferencia_por_id: null,
+      })
+      .eq("regional_id", Number(regionalId));
+
+    if (filtroLocal) {
+      consulta = consulta.ilike("localizacao", `%${filtroLocal}%`);
+    }
+    if (tiposSql && tiposSql.length > 0) {
+      consulta = consulta.in("tipo", tiposSql);
+    }
+
+    const { error } = await consulta;
+    if (error) throw new Error(traduzirErroSupabase(error));
+  }
+
+  async zerarConferenciasRegional(regionalId, excluirSessoes = true) {
+    const sb = obterClienteSupabase();
+    const regId = Number(regionalId);
+
+    const { error: erroEq } = await sb
+      .from("equipamentos")
+      .update({
+        ultima_conferencia_status: null,
+        ultima_conferencia_em: null,
+        ultima_conferencia_por_id: null,
+      })
+      .eq("regional_id", regId);
+    if (erroEq) throw new Error(traduzirErroSupabase(erroEq));
+
+    if (excluirSessoes) {
+      const { error: erroSess } = await sb.from("sessoes_conferencia").delete().eq("regional_id", regId);
+      if (erroSess) throw new Error(traduzirErroSupabase(erroSess));
+      // Também limpa eventuais conferências avulsas (sem sessão) se a política de DELETE estiver ativa
+      try {
+        await sb.from("itens_conferencia").delete().eq("regional_id", regId);
+      } catch {}
+    }
   }
 }

@@ -80,6 +80,7 @@ export class AplicacaoInventario {
       leitorCamera: this.leitorCamera,
       modais: this.modais,
       telaVerificacao: this.telaVerificacao,
+      aoAtualizarGeral: () => this.telaVerificacao.carregarPainel(),
     });
 
     this.telaMovimentacoes = new TelaMovimentacoes({
@@ -98,10 +99,12 @@ export class AplicacaoInventario {
       regionalServico: this.regionalServico,
       usuarioServico: this.usuarioServico,
       equipamentoServico: this.equipamentoServico,
+      conferenciaServico: this.conferenciaServico,
       modais: this.modais,
       aoSelecionarRegional: (regId, irParaVerificacao) =>
         this.selecionarRegionalAtiva(regId, irParaVerificacao, true),
       aoAtualizarRegionais: () => this.recarregarRegionaisAcessiveis(),
+      aoAtualizarGeral: () => this.telaVerificacao.carregarPainel(),
     });
 
     this._vincularNavegacao();

@@ -4,8 +4,9 @@ import { Equipamento } from "../modelos/Equipamento.js";
 import { ItemConferencia } from "../modelos/ItemConferencia.js";
 import {
   SessaoConferencia,
-  TIPOS_COMPUTADORES,
   equipamentoCombinaTipo,
+  expandirTiposSql,
+  serializarFiltrosTipo,
 } from "../modelos/SessaoConferencia.js";
 
 const FILTROS_TODOS = new Set(["", "todos", "todas", "todos os locais", "todos os ativos", "geral", "all", "*"]);
@@ -17,16 +18,14 @@ function normalizarFiltroLocal(valor) {
 }
 
 function normalizarFiltroTipo(valor) {
-  const limpo = String(valor || "").trim();
-  if (!limpo || limpo.toLowerCase() === "todos" || limpo.toLowerCase() === "todos os equipamentos") return "";
-  return limpo;
+  return serializarFiltrosTipo(valor);
 }
 
 export class ConferenciaServico {
   async _obterEsperadosDaSessao(regionalId, localFiltro, tipoFiltro = "") {
     const sb = obterClienteSupabase();
     const filtroLocal = normalizarFiltroLocal(localFiltro);
-    const filtroTipo = normalizarFiltroTipo(tipoFiltro);
+    const tiposSql = expandirTiposSql(tipoFiltro);
     try {
       const dados = await buscarTodasPaginas(() => {
         let consulta = sb
@@ -39,10 +38,8 @@ export class ConferenciaServico {
         if (filtroLocal) {
           consulta = consulta.ilike("localizacao", `%${filtroLocal}%`);
         }
-        if (filtroTipo === "__COMPUTADORES__") {
-          consulta = consulta.in("tipo", TIPOS_COMPUTADORES);
-        } else if (filtroTipo) {
-          consulta = consulta.eq("tipo", filtroTipo);
+        if (tiposSql && tiposSql.length > 0) {
+          consulta = consulta.in("tipo", tiposSql);
         }
         return consulta;
       });
@@ -83,7 +80,9 @@ export class ConferenciaServico {
       const precisaRecalcular =
         rpcData.some(
           (r) => String(r.local_filtro || "").trim() !== "" && normalizarFiltroLocal(r.local_filtro) === ""
-        ) || (rpcData.length > 0 && !("tipo_filtro" in rpcData[0]));
+        ) ||
+        (rpcData.length > 0 && !("tipo_filtro" in rpcData[0])) ||
+        rpcData.some((r) => String(r.tipo_filtro || "").includes(",") && Number(r.total_esperado || 0) === 0);
       if (!precisaRecalcular) {
         return rpcData.map(
           (r) =>

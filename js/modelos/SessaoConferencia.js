@@ -1,21 +1,66 @@
 export const TIPOS_COMPUTADORES = ["Desktop", "Notebook", "Mini PC", "All-in-One", "Computador"];
 const TIPOS_COMPUTADORES_MIN = new Set(TIPOS_COMPUTADORES.map((t) => t.toLowerCase()));
 
-export function equipamentoCombinaTipo(tipoEquipamento, tipoFiltro) {
-  const filtro = String(tipoFiltro || "").trim();
-  if (!filtro) return true;
-  const tipo = String(tipoEquipamento || "").trim().toLowerCase();
-  if (filtro === "__COMPUTADORES__") {
-    return TIPOS_COMPUTADORES_MIN.has(tipo);
+export function ehTipoComputador(tipo) {
+  return TIPOS_COMPUTADORES_MIN.has(String(tipo || "").trim().toLowerCase());
+}
+
+export function parsearFiltrosTipo(tipoFiltro) {
+  const bruto = Array.isArray(tipoFiltro)
+    ? tipoFiltro
+    : String(tipoFiltro || "").split(",");
+
+  const vistos = new Set();
+  const itens = [];
+  for (const parte of bruto) {
+    const limpo = String(parte || "").trim();
+    const min = limpo.toLowerCase();
+    if (!limpo || min === "todos" || min === "todos os equipamentos") continue;
+    if (vistos.has(min)) continue;
+    vistos.add(min);
+    itens.push(limpo);
   }
-  return tipo === filtro.toLowerCase();
+
+  const temComputadores = itens.includes("__COMPUTADORES__");
+  if (!temComputadores) return itens;
+  // Evita redundância se o usuário tiver __COMPUTADORES__ e também Desktop/Notebook
+  return itens.filter((v) => v === "__COMPUTADORES__" || !ehTipoComputador(v));
+}
+
+export function serializarFiltrosTipo(tipoFiltro) {
+  return parsearFiltrosTipo(tipoFiltro).join(",");
+}
+
+export function expandirTiposSql(tipoFiltro) {
+  const lista = parsearFiltrosTipo(tipoFiltro);
+  if (lista.length === 0) return null;
+  const expandidos = new Set();
+  for (const item of lista) {
+    if (item === "__COMPUTADORES__") {
+      TIPOS_COMPUTADORES.forEach((t) => expandidos.add(t));
+    } else {
+      expandidos.add(item);
+    }
+  }
+  return Array.from(expandidos);
+}
+
+export function equipamentoCombinaTipo(tipoEquipamento, tipoFiltro) {
+  const lista = parsearFiltrosTipo(tipoFiltro);
+  if (lista.length === 0) return true;
+  const tipo = String(tipoEquipamento || "").trim().toLowerCase();
+  return lista.some((filtro) => {
+    if (filtro === "__COMPUTADORES__") {
+      return TIPOS_COMPUTADORES_MIN.has(tipo);
+    }
+    return tipo === filtro.toLowerCase();
+  });
 }
 
 export function formatarRotuloTipoFiltro(tipoFiltro) {
-  const filtro = String(tipoFiltro || "").trim();
-  if (!filtro) return "Todos os equipamentos";
-  if (filtro === "__COMPUTADORES__") return "Computadores";
-  return filtro;
+  const lista = parsearFiltrosTipo(tipoFiltro);
+  if (lista.length === 0) return "Todos os equipamentos";
+  return lista.map((f) => (f === "__COMPUTADORES__" ? "Computadores" : f)).join(" + ");
 }
 
 export class SessaoConferencia {

@@ -682,11 +682,15 @@ begin
         )
         and (
           coalesce(trim(s.tipo_filtro), '') = ''
-          or (
-            s.tipo_filtro = '__COMPUTADORES__'
-            and lower(e.tipo) in ('desktop', 'notebook', 'mini pc', 'all-in-one', 'computador')
+          or exists (
+            select 1
+            from unnest(string_to_array(s.tipo_filtro, ',')) as tf(valor)
+            where (
+              trim(tf.valor) = '__COMPUTADORES__'
+              and lower(e.tipo) in ('desktop', 'notebook', 'mini pc', 'all-in-one', 'computador')
+            )
+            or lower(e.tipo) = lower(trim(tf.valor))
           )
-          or lower(e.tipo) = lower(trim(s.tipo_filtro))
         )
     ) as total_esperado,
     (
@@ -711,11 +715,15 @@ begin
           )
           and (
             coalesce(trim(s.tipo_filtro), '') = ''
-            or (
-              s.tipo_filtro = '__COMPUTADORES__'
-              and lower(e.tipo) in ('desktop', 'notebook', 'mini pc', 'all-in-one', 'computador')
+            or exists (
+              select 1
+              from unnest(string_to_array(s.tipo_filtro, ',')) as tf(valor)
+              where (
+                trim(tf.valor) = '__COMPUTADORES__'
+                and lower(e.tipo) in ('desktop', 'notebook', 'mini pc', 'all-in-one', 'computador')
+              )
+              or lower(e.tipo) = lower(trim(tf.valor))
             )
-            or lower(e.tipo) = lower(trim(s.tipo_filtro))
           )
           and not exists (
             select 1 from ultimos_itens ui

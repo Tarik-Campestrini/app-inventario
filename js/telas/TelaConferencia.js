@@ -5,6 +5,11 @@ import {
   obterElemento,
   seloStatusConferencia,
 } from "../nucleo/utilitarios.js";
+import {
+  ehTipoComputador,
+  formatarRotuloTipoFiltro,
+  serializarFiltrosTipo,
+} from "../modelos/SessaoConferencia.js";
 
 const LOTE_EXIBICAO = 50;
 
@@ -17,20 +22,81 @@ export class TelaConferencia {
     this.modais = modais;
     this.telaVerificacao = telaVerificacao;
     this.limiteVisivel = LOTE_EXIBICAO;
+    this.tiposSelecionadosModal = new Set();
     this._vincularEventos();
   }
 
+  _renderizarOpcoesTipoModal() {
+    const container = obterElemento("conf-tipos-opcoes");
+    const resumo = obterElemento("conf-tipos-resumo");
+    const todosAtivo = this.tiposSelecionadosModal.size === 0;
+
+    const opcoes = [
+      { valor: "", rotulo: "Todos os equipamentos" },
+      { valor: "__COMPUTADORES__", rotulo: "Computadores (Desktop + Notebook + Mini PC)" },
+      ...(this.estado.tipos || []).map((t) => ({ valor: t, rotulo: t })),
+    ];
+
+    container.innerHTML = opcoes
+      .map((op) => {
+        const selecionado = op.valor === "" ? todosAtivo : this.tiposSelecionadosModal.has(op.valor);
+        return `
+          <button
+            type="button"
+            class="chip-opcao ${selecionado ? "selecionado" : ""}"
+            data-conf-tipo-valor="${escaparHtml(op.valor)}"
+            aria-pressed="${selecionado ? "true" : "false"}"
+          >
+            <span class="chip-marca">✓</span>
+            <span>${escaparHtml(op.rotulo)}</span>
+          </button>
+        `;
+      })
+      .join("");
+
+    const rotulo = formatarRotuloTipoFiltro(Array.from(this.tiposSelecionadosModal));
+    resumo.innerHTML = `Selecionado: <strong>${escaparHtml(rotulo)}</strong>`;
+  }
+
+  _alternarTipoModal(valor) {
+    if (!valor) {
+      this.tiposSelecionadosModal.clear();
+      this._renderizarOpcoesTipoModal();
+      return;
+    }
+
+    if (this.tiposSelecionadosModal.has(valor)) {
+      this.tiposSelecionadosModal.delete(valor);
+    } else {
+      if (valor === "__COMPUTADORES__") {
+        // Remove subtipos individuais já cobertos pelo grupo Computadores
+        for (const item of Array.from(this.tiposSelecionadosModal)) {
+          if (ehTipoComputador(item)) {
+            this.tiposSelecionadosModal.delete(item);
+          }
+        }
+      } else if (ehTipoComputador(valor)) {
+        // Se escolheu um subtipo específico (ex.: só Notebook), desmarca o grupo geral Computadores
+        this.tiposSelecionadosModal.delete("__COMPUTADORES__");
+      }
+      this.tiposSelecionadosModal.add(valor);
+    }
+
+    this._renderizarOpcoesTipoModal();
+  }
+
   _vincularEventos() {
+    obterElemento("conf-tipos-opcoes").addEventListener("click", (e) => {
+      const btn = e.target.closest("button[data-conf-tipo-valor]");
+      if (btn) {
+        this._alternarTipoModal(btn.dataset.confTipoValor || "");
+      }
+    });
+
     obterElemento("btn-nova-conferencia").addEventListener("click", () => {
       obterElemento("conf-nome").value = "";
-      const selTipo = obterElemento("conf-tipo");
-      selTipo.innerHTML =
-        `<option value="">Todos os equipamentos</option>` +
-        `<option value="__COMPUTADORES__">Computadores (Desktop + Notebook + Mini PC)</option>` +
-        (this.estado.tipos || [])
-          .map((t) => `<option value="${escaparHtml(t)}">${escaparHtml(t)}</option>`)
-          .join("");
-      selTipo.value = "";
+      this.tiposSelecionadosModal.clear();
+      this._renderizarOpcoesTipoModal();
       const selLocal = obterElemento("conf-local");
       selLocal.innerHTML =
         `<option value="">Todos os locais da regional</option>` +
@@ -48,7 +114,7 @@ export class TelaConferencia {
         const criada = await this.conferenciaServico.criarSessao(
           {
             nome: obterElemento("conf-nome").value,
-            tipoFiltro: obterElemento("conf-tipo").value,
+            tipoFiltro: serializarFiltrosTipo(Array.from(this.tiposSelecionadosModal)),
             localFiltro: obterElemento("conf-local").value,
             observacoes: obterElemento("conf-obs").value,
           },
@@ -57,7 +123,8 @@ export class TelaConferencia {
         );
         this.modais.fechar("modal-conferencia");
         obterElemento("conf-nome").value = "";
-        obterElemento("conf-tipo").value = "";
+        this.tiposSelecionadosModal.clear();
+        this._renderizarOpcoesTipoModal();
         obterElemento("conf-local").value = "";
         obterElemento("conf-obs").value = "";
         exibirAviso("Sessão de conferência iniciada!", "sucesso");

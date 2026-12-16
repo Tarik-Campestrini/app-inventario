@@ -165,6 +165,73 @@ export class EquipamentoServico {
     }
   }
 
+  /**
+   * Extrai variações válidas de número de série a partir de códigos de barras de fábrica
+   * (ex.: Lenovo "SPE08ETYE", "1S11JN002FBRPE08ETYE", "SN:VA562653", QR com S/N, etc.).
+   */
+  extrairCandidatosSerial(codigo) {
+    const bruto = String(codigo || "").trim();
+    if (!bruto) return [];
+
+    const vistos = new Set();
+    const lista = [];
+    const adicionar = (valor) => {
+      const limpo = String(valor || "")
+        .trim()
+        .replace(/[^A-Za-z0-9_-]/g, "");
+      if (limpo.length < 4) return;
+      const chave = limpo.toUpperCase();
+      if (vistos.has(chave)) return;
+      vistos.add(chave);
+      lista.push(limpo);
+    };
+
+    const semEspacos = bruto.replace(/\s+/g, "");
+    const soAlfanum = bruto.replace(/[^A-Za-z0-9]/g, "");
+
+    adicionar(semEspacos);
+    adicionar(soAlfanum);
+
+    // Remove prefixos explícitos de etiqueta (S/N:, SN:, SERIAL:, (S), (1S))
+    const semRotulo = bruto.replace(/^\s*(?:\(?\s*(?:1s|s\/n|sn|s|serial|serie|n[º°]?\s*serie)\s*\)?[\s:=-]*)+/i, "");
+    if (semRotulo && semRotulo !== bruto) {
+      adicionar(semRotulo);
+      adicionar(semRotulo.replace(/[^A-Za-z0-9]/g, ""));
+    }
+
+    // Etiqueta Lenovo comum: "S" + serial (ex.: SPE08ETYE -> PE08ETYE, SVA562653 -> VA562653)
+    if (/^S[A-Za-z0-9]{6,}$/i.test(soAlfanum)) {
+      adicionar(soAlfanum.slice(1));
+    }
+
+    // Etiqueta Lenovo "SN" + serial (ex.: SNPE08ETYE -> PE08ETYE)
+    if (/^SN[A-Za-z0-9]{5,}$/i.test(soAlfanum)) {
+      adicionar(soAlfanum.slice(2));
+    }
+
+    // Etiqueta Lenovo 1S (ex.: 1S11JN002FBRPE08ETYE -> últimos 8/9/10/7 caracteres)
+    // e outros códigos de barras compostos de fabricante
+    if (soAlfanum.length >= 10) {
+      [8, 9, 10, 7, 11, 12].forEach((tam) => {
+        if (soAlfanum.length > tam) {
+          adicionar(soAlfanum.slice(-tam));
+        }
+      });
+    }
+
+    // Tokens de QR Code / etiquetas com separadores (ex.: "PN:20T8;SN:PE087EGW")
+    const partes = bruto.split(/[\s;,:|/=]+/);
+    for (const parte of partes) {
+      const pLimpa = parte.replace(/[^A-Za-z0-9-]/g, "");
+      if (pLimpa.length >= 6) {
+        adicionar(pLimpa);
+        if (/^S[A-Za-z0-9]{6,}$/i.test(pLimpa)) adicionar(pLimpa.slice(1));
+      }
+    }
+
+    return lista.slice(0, 14);
+  }
+
   async consultarPorCodigo(codigo, regionalId) {
     const limpo = String(codigo || "").trim();
     if (!limpo) return { encontrado: false, codigo: "", equipamento: null, movimentacoes: [], conferencias: [] };
@@ -186,7 +253,23 @@ export class EquipamentoServico {
     if (r1.error) throw new Error(traduzirErroSupabase(r1.error));
     data = r1.data;
 
-    // 2. Prefixo + número (com/sem espaço, inclusive patrimônio duplo)
+    // 2. Busca exata por número de série (antes de heurísticas parciais de patrimônio)
+    if (!data) {
+      const rSerieExata = await sb
+        .from("equipamentos")
+        .select(SELECT_EQUIPAMENTO)
+        .eq("regional_id", regId)
+        .ilike("numero_serie", limpo)
+        .limit(1)
+        .maybeSingle();
+      if (rSerieExata.error) throw new Error(traduzirErroSupabase(rSerieExata.error));
+      if (rSerieExata.data) {
+        data = rSerieExata.data;
+        encontradoPor = "numero_serie";
+      }
+    }
+
+    // 3. Prefixo + número de patrimônio (com/sem espaço, inclusive patrimônio duplo)
     if (!data) {
       const mPref = semEspacos.match(/^([A-Za-z]{2,8})[- ]?(\d{1,8})$/);
       if (mPref) {
@@ -206,7 +289,7 @@ export class EquipamentoServico {
       }
     }
 
-    // 3. Etiqueta antiga SDR (só números)
+    // 4. Etiqueta antiga SDR (só números)
     if (!data && /^\d{1,8}$/.test(semEspacos)) {
       const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
       const candidatos = [`%SDR ${seisDigitos}%`, `%SDR${seisDigitos}%`, `%SDR ${semEspacos}%`, `%SDR${semEspacos}%`];
@@ -233,7 +316,26 @@ export class EquipamentoServico {
       }
     }
 
-    // 4. Busca por Nome / Hostname GLPI
+    // 5. Busca inteligente por número de série (remove prefixos de fábrica como S, SN, S/N, 1S... Lenovo/Dell/HP)
+    if (!data) {
+      const candidatosSerie = this.extrairCandidatosSerial(limpo);
+      if (candidatosSerie.length > 0) {
+        const rSerieVar = await sb
+          .from("equipamentos")
+          .select(SELECT_EQUIPAMENTO)
+          .eq("regional_id", regId)
+          .or(candidatosSerie.map((c) => `numero_serie.ilike.${c}`).join(","))
+          .limit(1)
+          .maybeSingle();
+        if (rSerieVar.error) throw new Error(traduzirErroSupabase(rSerieVar.error));
+        if (rSerieVar.data) {
+          data = rSerieVar.data;
+          encontradoPor = "numero_serie";
+        }
+      }
+    }
+
+    // 6. Busca por Nome / Hostname
     if (!data) {
       const rNome = await sb
         .from("equipamentos")
@@ -249,18 +351,23 @@ export class EquipamentoServico {
       }
     }
 
-    // 5. Fallback: busca por número de série
+    // 7. Fallback parcial seguro por número de série (ex.: leitura sem prefixo ou parte do serial)
     if (!data) {
-      const respSerie = await sb
-        .from("equipamentos")
-        .select(SELECT_EQUIPAMENTO)
-        .eq("regional_id", regId)
-        .ilike("numero_serie", limpo)
-        .limit(1)
-        .maybeSingle();
-      if (respSerie.error) throw new Error(traduzirErroSupabase(respSerie.error));
-      data = respSerie.data;
-      encontradoPor = "numero_serie";
+      const serieParcial = sanitizarTermoOr(semEspacos);
+      if (serieParcial.length >= 5) {
+        const rSerieParcial = await sb
+          .from("equipamentos")
+          .select(SELECT_EQUIPAMENTO)
+          .eq("regional_id", regId)
+          .ilike("numero_serie", `%${serieParcial}%`)
+          .limit(1)
+          .maybeSingle();
+        if (rSerieParcial.error) throw new Error(traduzirErroSupabase(rSerieParcial.error));
+        if (rSerieParcial.data) {
+          data = rSerieParcial.data;
+          encontradoPor = "numero_serie";
+        }
+      }
     }
 
     if (!data) {

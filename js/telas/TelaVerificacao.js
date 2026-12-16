@@ -32,7 +32,7 @@ export class TelaVerificacao {
 
   _vincularEventos() {
     obterElemento("btn-escanear-principal").addEventListener("click", () => {
-      this.leitorCamera.abrir("Ler Código de Barras do Patrimônio", (codigo) => {
+      this.leitorCamera.abrir("Ler Patrimônio ou Nº de Série", (codigo) => {
         obterElemento("input-busca-manual").value = "";
         this.consultarECarregarCartao(codigo, "resultado-verificacao", null);
       });
@@ -252,6 +252,7 @@ export class TelaVerificacao {
             <div style="display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap;">
               ${seloStatusEquipamento(eq.status)}
               ${seloStatusConferencia(eq.ultimaConferenciaStatus)}
+              ${dados.encontradoPor === "numero_serie" ? `<span class="selo selo-info">Encontrado pelo Nº de Série</span>` : ""}
             </div>
           </div>
           <button class="botao botao-fantasma botao-pequeno" id="btn-fechar-card-${sufixo}">Fechar</button>
@@ -375,9 +376,15 @@ export class TelaVerificacao {
         const caixa = obterElemento(`caixa-comparacao-serie-${sufixo}`);
         const esperado = eq.numeroSerie.trim().toLowerCase();
         const lido = serieLida.trim().toLowerCase();
+        const candidatos = this.equipamentoServico.extrairCandidatosSerial(serieLida).map((c) => c.toLowerCase());
+        const bateu =
+          Boolean(esperado) &&
+          (esperado === lido ||
+            candidatos.includes(esperado) ||
+            (esperado.length >= 6 && lido.replace(/[^a-z0-9]/g, "").endsWith(esperado.replace(/[^a-z0-9]/g, ""))));
         if (!esperado) {
           caixa.innerHTML = `<div class="resultado-comparacao-serie divergente">Equipamento sem nº de série cadastrado. Lido: ${escaparHtml(serieLida)}</div>`;
-        } else if (esperado === lido) {
+        } else if (bateu) {
           caixa.innerHTML = `<div class="resultado-comparacao-serie bateu">✓ NÚMERO DE SÉRIE CONFERE! (${escaparHtml(serieLida)})</div>`;
           exibirAviso("Número de série confere perfeitamente!", "sucesso");
         } else {

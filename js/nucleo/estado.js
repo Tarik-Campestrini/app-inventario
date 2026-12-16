@@ -1,4 +1,7 @@
 const CHAVE_REGIONAL_STORAGE = "patrimonioti_regional_ativa_id";
+const CHAVE_ABA_STORAGE = "patrimonioti_aba_atual";
+const CHAVE_SESSAO_CONF_STORAGE = "patrimonioti_sessao_conf_id";
+const ABAS_VALIDAS = new Set(["verificacao", "equipamentos", "conferencia", "movimentacoes", "admin", "conta"]);
 
 /**
  * Centraliza o estado compartilhado da interface em memória, incluindo a Regional ativa (Multi-Tenant).
@@ -26,6 +29,10 @@ export class GerenciadorEstado {
   }
 
   definirRegionalAtiva(regional) {
+    const anteriorId = this.regionalAtiva ? this.regionalAtiva.id : null;
+    const novaId = regional ? regional.id : null;
+    const trocouRegional = anteriorId !== null && novaId !== null && Number(anteriorId) !== Number(novaId);
+
     this.regionalAtiva = regional || null;
     if (regional && regional.id) {
       try {
@@ -38,6 +45,47 @@ export class GerenciadorEstado {
     this.tipos = [];
     this.sessaoConferenciaAtivaId = null;
     this.detalheConferenciaAtiva = null;
+    if (trocouRegional) {
+      try {
+        localStorage.removeItem(CHAVE_SESSAO_CONF_STORAGE);
+      } catch {}
+    }
+  }
+
+  salvarNavegacao(aba, sessaoConfId = undefined) {
+    if (aba && ABAS_VALIDAS.has(aba)) {
+      try {
+        localStorage.setItem(CHAVE_ABA_STORAGE, aba);
+      } catch {}
+    }
+    if (sessaoConfId !== undefined) {
+      try {
+        if (sessaoConfId) {
+          localStorage.setItem(CHAVE_SESSAO_CONF_STORAGE, String(sessaoConfId));
+        } else {
+          localStorage.removeItem(CHAVE_SESSAO_CONF_STORAGE);
+        }
+      } catch {}
+    }
+  }
+
+  obterAbaSalva() {
+    try {
+      const val = localStorage.getItem(CHAVE_ABA_STORAGE);
+      return val && ABAS_VALIDAS.has(val) ? val : "verificacao";
+    } catch {
+      return "verificacao";
+    }
+  }
+
+  obterSessaoConferenciaSalvaId() {
+    try {
+      const val = localStorage.getItem(CHAVE_SESSAO_CONF_STORAGE);
+      const num = val ? Number(val) : null;
+      return num && Number.isFinite(num) ? num : null;
+    } catch {
+      return null;
+    }
   }
 
   obterRegionalSalvaId() {
@@ -70,5 +118,9 @@ export class GerenciadorEstado {
     this.equipamentos = [];
     this.sessaoConferenciaAtivaId = null;
     this.detalheConferenciaAtiva = null;
+    try {
+      localStorage.removeItem(CHAVE_ABA_STORAGE);
+      localStorage.removeItem(CHAVE_SESSAO_CONF_STORAGE);
+    } catch {}
   }
 }

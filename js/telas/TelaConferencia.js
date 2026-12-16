@@ -146,7 +146,7 @@ export class TelaConferencia {
     });
 
     obterElemento("btn-escanear-conferencia").addEventListener("click", () => {
-      this.leitorCamera.abrir("Conferência — Ler Patrimônio", (codigo) => {
+      this.leitorCamera.abrir("Conferência — Ler Patrimônio ou Nº de Série", (codigo) => {
         obterElemento("input-conferencia-manual").value = "";
         this.consultarItemNaSessao(codigo);
       });
@@ -319,6 +319,7 @@ export class TelaConferencia {
     obterElemento("visao-detalhe-conferencia").classList.add("oculto");
     obterElemento("visao-lista-conferencias").classList.remove("oculto");
     this.estado.sessaoConferenciaAtivaId = null;
+    this.estado.salvarNavegacao("conferencia", null);
 
     const regionalId = this.estado.obterRegionalAtivaId();
     if (!regionalId) return;
@@ -362,6 +363,7 @@ export class TelaConferencia {
 
   async abrirDetalhe(sessaoId) {
     this.estado.sessaoConferenciaAtivaId = sessaoId;
+    this.estado.salvarNavegacao("conferencia", sessaoId);
     this.limiteVisivel = LOTE_EXIBICAO;
     obterElemento("filtro-itens-conferencia").value = "";
     obterElemento("input-conferencia-manual").value = "";
@@ -405,7 +407,10 @@ export class TelaConferencia {
       obterElemento("cont-conf-div").textContent = detalhe.divergentes.length;
       this._renderizarSubAba();
     } catch (err) {
+      this.estado.sessaoConferenciaAtivaId = null;
+      this.estado.salvarNavegacao("conferencia", null);
       exibirAviso(err.message, "erro");
+      await this.carregarSessoes();
     }
   }
 

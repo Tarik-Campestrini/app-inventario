@@ -38,7 +38,7 @@ export class AplicacaoInventario {
     this.telaLogin = new TelaLogin({
       autenticacaoServico: this.autenticacaoServico,
       regionalServico: this.regionalServico,
-      aoAutenticar: ({ usuario, regionalInicialId }) => this.entrarNoSistema(usuario, regionalInicialId),
+      aoAutenticar: ({ usuario, regionalInicialId }) => this.entrarNoSistema(usuario, regionalInicialId, false),
     });
 
     this.telaVerificacao = new TelaVerificacao({
@@ -129,7 +129,7 @@ export class AplicacaoInventario {
     try {
       const usuario = await this.autenticacaoServico.obterUsuarioLogado();
       if (usuario) {
-        await this.entrarNoSistema(usuario, null);
+        await this.entrarNoSistema(usuario, null, true);
       } else {
         await this.telaLogin.exibir();
       }
@@ -189,7 +189,7 @@ export class AplicacaoInventario {
     }
   }
 
-  async entrarNoSistema(usuario, regionalInicialId = null) {
+  async entrarNoSistema(usuario, regionalInicialId = null, restaurarNavegacao = false) {
     this.estado.definirUsuario(usuario);
 
     const regionais = await this.regionalServico.listarRegionaisAcessiveis();
@@ -229,7 +229,23 @@ export class AplicacaoInventario {
     obterElemento("estrutura-app").classList.remove("oculto");
 
     this.telaContaUsuarios.renderizarConta();
-    this.trocarAba("verificacao");
+
+    let abaInicial = "verificacao";
+    if (restaurarNavegacao) {
+      abaInicial = this.estado.obterAbaSalva();
+      if (abaInicial === "admin" && !podeAdmin) abaInicial = "verificacao";
+      if (abaInicial === "conferencia") {
+        this.estado.sessaoConferenciaAtivaId = this.estado.obterSessaoConferenciaSalvaId();
+      }
+    } else {
+      this.estado.salvarNavegacao("verificacao", null);
+    }
+
+    // Garante que tipos e localizações fiquem carregados mesmo ao restaurar direto em outra aba
+    if (abaInicial !== "verificacao" && abaInicial !== "equipamentos") {
+      this.telaVerificacao.carregarPainel();
+    }
+    this.trocarAba(abaInicial);
   }
 
   sairDoSistema() {
@@ -244,6 +260,7 @@ export class AplicacaoInventario {
       aba = "verificacao";
     }
     this.estado.abaAtual = aba;
+    this.estado.salvarNavegacao(aba);
     document.querySelectorAll(".visao-aba").forEach((secao) => secao.classList.add("oculto"));
     obterElemento(`aba-${aba}`).classList.remove("oculto");
 

@@ -146,6 +146,7 @@ export class EquipamentoServico {
           .from("equipamentos")
           .select(SELECT_EQUIPAMENTO)
           .eq("regional_id", Number(filtros.regionalId))
+          .order("nome", { ascending: true })
           .order("patrimonio", { ascending: true })
           .order("id");
         if (filtros.tipo === "__COMPUTADORES__") {

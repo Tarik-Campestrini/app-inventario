@@ -726,7 +726,7 @@ export class PlanilhaServico {
     const escaparCsv = (v) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const linhas = [cabecalho.map(escaparCsv).join(";")];
 
-    for (const eq of equipamentos) {
+    for (const eq of this._ordenarPorNome(equipamentos)) {
       linhas.push(
         [
           eq.nome || eq.patrimonio,
@@ -752,9 +752,21 @@ export class PlanilhaServico {
     dispararDownload(blob, `glpi_${sufixoNome}_${sufixoDataArquivo()}.csv`);
   }
 
+  _ordenarPorNome(lista) {
+    return [...(lista || [])].sort((a, b) => {
+      const nomeA = String(a.nome || a.patrimonio || "").trim();
+      const nomeB = String(b.nome || b.patrimonio || "").trim();
+      const cmpNome = nomeA.localeCompare(nomeB, "pt-BR", { numeric: true, sensitivity: "base" });
+      if (cmpNome !== 0) return cmpNome;
+      const patA = String(a.patrimonio || "").trim();
+      const patB = String(b.patrimonio || "").trim();
+      return patA.localeCompare(patB, "pt-BR", { numeric: true, sensitivity: "base" });
+    });
+  }
+
   exportarRegistrosLimposExcel(registros) {
     const XLSX = obterXlsx();
-    const linhas = registros.map((r) => ({
+    const linhas = this._ordenarPorNome(registros).map((r) => ({
       Nome: r.nome || "",
       Entidade: r.entidade || "",
       Tipo: r.tipo,
@@ -775,7 +787,7 @@ export class PlanilhaServico {
 
   exportarInventarioExcel(equipamentos, movimentacoes, rotuloFiltro = "inventario") {
     const XLSX = obterXlsx();
-    const linhasEq = equipamentos.map((eq) => ({
+    const linhasEq = this._ordenarPorNome(equipamentos).map((eq) => ({
       Nome: eq.nome,
       Entidade: eq.entidade,
       Tipo: eq.tipo,
@@ -828,7 +840,7 @@ export class PlanilhaServico {
     const vistos = new Set();
     const linhas = [];
 
-    for (const eq of detalhe.esperados) {
+    for (const eq of this._ordenarPorNome(detalhe.esperados)) {
       vistos.add(eq.id);
       const item = mapaConf.get(eq.id);
       linhas.push({

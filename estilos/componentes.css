@@ -359,15 +359,207 @@
 .item-equipamento {
   background: var(--cor-superficie);
   border: 1px solid var(--cor-borda);
-  border-radius: 12px;
-  padding: 13px 14px;
+  border-radius: 14px;
+  padding: 14px 15px;
   cursor: pointer;
-  transition: border-color 0.15s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04);
+  transition: border-color 0.15s, box-shadow 0.15s, transform 0.12s;
 }
 
 .item-equipamento:hover {
-  border-color: var(--cor-primaria);
-  box-shadow: 0 3px 12px rgba(29, 78, 216, 0.08);
+  border-color: #93c5fd;
+  box-shadow: 0 6px 18px rgba(29, 78, 216, 0.09);
+}
+
+.item-equipamento.card-eq {
+  border-left: 4px solid var(--cor-primaria);
+}
+
+.item-equipamento.card-eq.status-conf-ok {
+  border-left-color: #16a34a;
+}
+
+.item-equipamento.card-eq.status-conf-divergente {
+  border-left-color: #dc2626;
+}
+
+.card-eq-cabecalho {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.card-eq-identidade {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+.card-eq-identidade .etiqueta-patrimonio {
+  font-size: 0.86rem;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #bfdbfe;
+}
+
+.chip-hostname {
+  display: inline-flex;
+  align-items: center;
+  background: #f1f5f9;
+  color: #334155;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 3px 8px;
+  font-size: 0.74rem;
+  font-weight: 700;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.card-eq-selos {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.card-eq-titulo {
+  font-size: 1rem;
+  font-weight: 800;
+  color: var(--cor-texto);
+  margin: 9px 0 10px;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+}
+
+.card-eq-grade {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 10px;
+  padding: 10px 11px;
+}
+
+.card-eq-campo {
+  min-width: 0;
+}
+
+.card-eq-campo-cheio {
+  grid-column: 1 / -1;
+}
+
+.card-eq-rotulo {
+  display: block;
+  font-size: 0.68rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--cor-texto-claro);
+  margin-bottom: 2px;
+}
+
+.card-eq-valor {
+  display: block;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--cor-texto);
+  line-height: 1.3;
+  word-break: break-word;
+}
+
+.card-eq-acoes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 12px;
+  padding-top: 11px;
+  border-top: 1px solid #f1f5f9;
+}
+
+.btn-acao-card {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 38px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: background 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.btn-acao-card:active {
+  transform: scale(0.97);
+}
+
+.btn-acao-card svg {
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+}
+
+.btn-acao-verificar {
+  background: #eff6ff;
+  color: #1d4ed8;
+  border-color: #bfdbfe;
+}
+
+.btn-acao-verificar:hover {
+  background: #dbeafe;
+  border-color: #93c5fd;
+}
+
+.btn-acao-mover {
+  background: #fffbeb;
+  color: #b45309;
+  border-color: #fde68a;
+}
+
+.btn-acao-mover:hover {
+  background: #fef3c7;
+  border-color: #fcd34d;
+}
+
+.btn-acao-editar {
+  background: #f8fafc;
+  color: #334155;
+  border-color: #cbd5e1;
+}
+
+.btn-acao-editar:hover {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+
+@media (min-width: 768px) {
+  .card-eq-grade {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .card-eq-campo-cheio {
+    grid-column: span 2;
+  }
+
+  .card-eq-acoes {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .btn-acao-card {
+    padding: 7px 14px;
+  }
 }
 
 .item-equipamento-topo {

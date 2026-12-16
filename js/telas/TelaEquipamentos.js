@@ -332,37 +332,68 @@ export class TelaEquipamentos {
         return;
       }
       lista.innerHTML = resp.itens
-        .map(
-          (eq) => `
-        <div class="item-equipamento" data-eq-id="${eq.id}">
-          <div class="item-equipamento-topo">
-            <div>
-              <span class="etiqueta-patrimonio" style="font-size: 0.9rem;">${escaparHtml(eq.patrimonio)}</span>
-              ${eq.nome ? `<span class="selo selo-neutro mono" style="margin-left: 6px;">${escaparHtml(eq.nome)}</span>` : ""}
-              <span class="item-equipamento-titulo" style="margin-left: 8px;">${escaparHtml(eq.resumo)}</span>
+        .map((eq) => {
+          const classeStatus =
+            eq.ultimaConferenciaStatus === "ok"
+              ? "status-conf-ok"
+              : eq.ultimaConferenciaStatus === "divergente"
+              ? "status-conf-divergente"
+              : "status-conf-pendente";
+          return `
+        <div class="item-equipamento card-eq ${classeStatus}" data-eq-id="${eq.id}">
+          <div class="card-eq-cabecalho">
+            <div class="card-eq-identidade">
+              <span class="etiqueta-patrimonio">${escaparHtml(eq.patrimonio)}</span>
+              ${eq.nome ? `<span class="chip-hostname mono">${escaparHtml(eq.nome)}</span>` : ""}
             </div>
-            <div style="display: flex; gap: 5px; flex-wrap: wrap;">
+            <div class="card-eq-selos">
               ${seloStatusEquipamento(eq.status)}
               ${seloStatusConferencia(eq.ultimaConferenciaStatus)}
             </div>
           </div>
-          <div class="item-equipamento-meta">
-            <span><strong>Tipo:</strong> ${escaparHtml(eq.tipo || "—")}</span>
-            <span><strong>Fabricante:</strong> ${escaparHtml(eq.marca || "—")}</span>
-            <span><strong>Modelo:</strong> ${escaparHtml(eq.modelo || "—")}</span>
-            <span><strong>Nº Série:</strong> <span class="mono">${escaparHtml(eq.numeroSerie || "—")}</span></span>
-            <span><strong>Usuário:</strong> ${escaparHtml(eq.responsavel || "—")}</span>
-            <span><strong>Local:</strong> ${escaparHtml(eq.localizacao || "—")}</span>
-            ${eq.ipv4Principal ? `<span><strong>IP:</strong> <span class="mono">${escaparHtml(eq.ipv4Principal)}</span></span>` : ""}
+
+          <div class="card-eq-titulo">${escaparHtml(eq.resumo || eq.nome || "Equipamento")}</div>
+
+          <div class="card-eq-grade">
+            <div class="card-eq-campo">
+              <span class="card-eq-rotulo">Nº de Série</span>
+              <strong class="card-eq-valor mono">${escaparHtml(eq.numeroSerie || "—")}</strong>
+            </div>
+            <div class="card-eq-campo">
+              <span class="card-eq-rotulo">Usuário</span>
+              <strong class="card-eq-valor">${escaparHtml(eq.responsavel || "—")}</strong>
+            </div>
+            <div class="card-eq-campo ${eq.ipv4Principal ? "" : "card-eq-campo-cheio"}">
+              <span class="card-eq-rotulo">Localização</span>
+              <strong class="card-eq-valor">${escaparHtml(eq.localizacao || "—")}</strong>
+            </div>
+            ${
+              eq.ipv4Principal
+                ? `<div class="card-eq-campo">
+                    <span class="card-eq-rotulo">IP</span>
+                    <strong class="card-eq-valor mono">${escaparHtml(eq.ipv4Principal)}</strong>
+                  </div>`
+                : ""
+            }
           </div>
-          <div style="display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap;">
-            <button class="botao botao-fantasma botao-pequeno" data-acao="verificar" data-patrimonio="${escaparHtml(eq.patrimonio)}">Verificar</button>
-            <button class="botao botao-contorno botao-pequeno" data-acao="mover" data-id="${eq.id}">Mover</button>
-            <button class="botao botao-contorno botao-pequeno" data-acao="editar" data-id="${eq.id}">Editar</button>
+
+          <div class="card-eq-acoes">
+            <button type="button" class="btn-acao-card btn-acao-verificar" data-acao="verificar" data-patrimonio="${escaparHtml(eq.patrimonio)}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+              Verificar
+            </button>
+            <button type="button" class="btn-acao-card btn-acao-mover" data-acao="mover" data-id="${eq.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+              Mover
+            </button>
+            <button type="button" class="btn-acao-card btn-acao-editar" data-acao="editar" data-id="${eq.id}">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M12 20h9"/><path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"/></svg>
+              Editar
+            </button>
           </div>
         </div>
-      `
-        )
+      `;
+        })
         .join("");
     } catch (err) {
       exibirAviso(err.message, "erro");

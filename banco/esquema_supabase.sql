@@ -387,7 +387,13 @@ create trigger trg_validar_regional_item_conferencia
 before insert or update on public.itens_conferencia
 for each row execute function public.validar_regional_item_conferencia();
 
--- Revoga execução pública/anônima de todas as funções auxiliares internas
+-- Revoga execução pública/anônima de todas as funções auxiliares e triggers internos
+revoke all on function public.atualizar_data_equipamento() from public, anon, authenticated;
+revoke all on function public.criar_perfil_usuario_novo() from public, anon, authenticated;
+revoke all on function public.validar_edicao_usuario() from public, anon, authenticated;
+revoke all on function public.validar_regional_movimentacao() from public, anon, authenticated;
+revoke all on function public.validar_regional_item_conferencia() from public, anon, authenticated;
+
 revoke all on function public.usuario_esta_ativo() from public, anon;
 revoke all on function public.usuario_eh_super_admin() from public, anon;
 revoke all on function public.usuario_eh_admin() from public, anon;
@@ -421,11 +427,43 @@ as $$
   order by r.nome asc;
 $$;
 
+revoke all on function public.existe_usuario_cadastrado() from public;
+revoke all on function public.listar_regionais_ativas() from public;
 grant execute on function public.existe_usuario_cadastrado() to anon, authenticated;
 grant execute on function public.listar_regionais_ativas() to anon, authenticated;
 
--- 5. SEGURANÇA EM NÍVEL DE LINHA (RLS MULTI-TENANT)
+-- 5. SEGURANÇA EM NÍVEL DE LINHA (RLS MULTI-TENANT) + PRIVILÉGIOS MÍNIMOS (BLINDAGEM ANON KEY)
 -- ----------------------------------------------------------------------------
+
+-- Bloqueia completamente o papel anônimo (anon key) em todas as tabelas e sequences
+revoke all on table
+  public.regionais,
+  public.usuarios,
+  public.equipamentos,
+  public.movimentacoes,
+  public.sessoes_conferencia,
+  public.itens_conferencia
+from public, anon;
+
+revoke all on all sequences in schema public from public, anon;
+
+-- Princípio do menor privilégio para usuários autenticados (complementa o RLS)
+revoke all on table
+  public.regionais,
+  public.usuarios,
+  public.equipamentos,
+  public.movimentacoes,
+  public.sessoes_conferencia,
+  public.itens_conferencia
+from authenticated;
+
+grant select, insert, update on table public.regionais to authenticated;
+grant select, update on table public.usuarios to authenticated;
+grant select, insert, update, delete on table public.equipamentos to authenticated;
+grant select, insert on table public.movimentacoes to authenticated;
+grant select, insert, update, delete on table public.sessoes_conferencia to authenticated;
+grant select, insert, update, delete on table public.itens_conferencia to authenticated;
+grant usage, select on all sequences in schema public to authenticated;
 
 alter table public.regionais enable row level security;
 alter table public.usuarios enable row level security;
@@ -495,7 +533,10 @@ drop policy if exists "equipamentos_criacao" on public.equipamentos;
 create policy "equipamentos_criacao"
   on public.equipamentos for insert
   to authenticated
-  with check (public.usuario_tem_acesso_regional(regional_id));
+  with check (
+    public.usuario_tem_acesso_regional(regional_id)
+    and (criado_por_id is null or criado_por_id = auth.uid())
+  );
 
 drop policy if exists "equipamentos_edicao" on public.equipamentos;
 create policy "equipamentos_edicao"
@@ -521,7 +562,10 @@ drop policy if exists "movimentacoes_criacao" on public.movimentacoes;
 create policy "movimentacoes_criacao"
   on public.movimentacoes for insert
   to authenticated
-  with check (public.usuario_tem_acesso_regional(regional_id));
+  with check (
+    public.usuario_tem_acesso_regional(regional_id)
+    and (usuario_id is null or usuario_id = auth.uid())
+  );
 
 -- Políticas: sessoes_conferencia (ISOLAMENTO ESTRITO POR REGIONAL)
 drop policy if exists "sessoes_leitura" on public.sessoes_conferencia;
@@ -534,7 +578,10 @@ drop policy if exists "sessoes_criacao" on public.sessoes_conferencia;
 create policy "sessoes_criacao"
   on public.sessoes_conferencia for insert
   to authenticated
-  with check (public.usuario_tem_acesso_regional(regional_id));
+  with check (
+    public.usuario_tem_acesso_regional(regional_id)
+    and (criado_por_id is null or criado_por_id = auth.uid())
+  );
 
 drop policy if exists "sessoes_edicao" on public.sessoes_conferencia;
 create policy "sessoes_edicao"
@@ -560,7 +607,10 @@ drop policy if exists "itens_conferencia_criacao" on public.itens_conferencia;
 create policy "itens_conferencia_criacao"
   on public.itens_conferencia for insert
   to authenticated
-  with check (public.usuario_tem_acesso_regional(regional_id));
+  with check (
+    public.usuario_tem_acesso_regional(regional_id)
+    and (usuario_id is null or usuario_id = auth.uid())
+  );
 
 drop policy if exists "itens_conferencia_edicao" on public.itens_conferencia;
 create policy "itens_conferencia_edicao"

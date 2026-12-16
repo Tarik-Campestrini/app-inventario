@@ -190,13 +190,38 @@ export class TelaConferencia {
     });
 
     obterElemento("btn-exportar-conferencia").addEventListener("click", () => {
+      this.abrirModalExportacao(false);
+    });
+
+    obterElemento("btn-exportar-conf-csv").addEventListener("click", () => {
       if (!this.estado.detalheConferenciaAtiva) return;
       try {
-        const nomeReg = (this.estado.regionalAtiva && this.estado.regionalAtiva.nome) || "";
-        this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva, nomeReg);
-        exibirAviso("Relatório Excel da conferência salvo!", "sucesso");
+        const tipo = obterElemento("exp-conf-tipo").value;
+        const statusConferencia = obterElemento("exp-conf-status").value;
+        const qtd = this.planilhaServico.exportarRelatorioConferenciaCsv(this.estado.detalheConferenciaAtiva, {
+          tipo,
+          statusConferencia,
+        });
+        exibirAviso(`CSV gerado com ${qtd} equipamento(s)!`, "sucesso");
       } catch (err) {
-        exibirAviso(err.message, "erro");
+        exibirAviso(err.message, "alerta");
+      }
+    });
+
+    obterElemento("btn-exportar-conf-xlsx").addEventListener("click", () => {
+      if (!this.estado.detalheConferenciaAtiva) return;
+      try {
+        const tipo = obterElemento("exp-conf-tipo").value;
+        const statusConferencia = obterElemento("exp-conf-status").value;
+        const nomeRegional = (this.estado.regionalAtiva && this.estado.regionalAtiva.nome) || "";
+        const qtd = this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva, {
+          nomeRegional,
+          tipo,
+          statusConferencia,
+        });
+        exibirAviso(`Excel gerado com ${qtd} equipamento(s)!`, "sucesso");
+      } catch (err) {
+        exibirAviso(err.message, "alerta");
       }
     });
 
@@ -207,10 +232,9 @@ export class TelaConferencia {
       try {
         await this.conferenciaServico.alterarStatusSessao(this.estado.sessaoConferenciaAtivaId, novoStatus);
         await this.abrirDetalhe(this.estado.sessaoConferenciaAtivaId);
-        if (aberta && this.estado.detalheConferenciaAtiva) {
-          const nomeReg = (this.estado.regionalAtiva && this.estado.regionalAtiva.nome) || "";
-          this.planilhaServico.exportarRelatorioConferenciaExcel(this.estado.detalheConferenciaAtiva, nomeReg);
-          exibirAviso("Conferência concluída! Relatório Excel baixado automaticamente.", "sucesso");
+        if (aberta) {
+          exibirAviso("Conferência concluída! Escolha o relatório para baixar.", "sucesso");
+          this.abrirModalExportacao(true);
         } else {
           exibirAviso("Conferência reaberta!", "sucesso");
         }
@@ -224,6 +248,41 @@ export class TelaConferencia {
       const s = this.estado.detalheConferenciaAtiva.sessao;
       await this.confirmarExclusaoSessao(s.id, s.nome);
     });
+  }
+
+  abrirModalExportacao(aoConcluir = false) {
+    const detalhe = this.estado.detalheConferenciaAtiva;
+    if (!detalhe) return;
+
+    const esperados = detalhe.esperados || [];
+    const contagemPorTipo = new Map();
+    let qtdComputadores = 0;
+
+    for (const eq of esperados) {
+      const tp = String(eq.tipo || "").trim() || "Outro";
+      contagemPorTipo.set(tp, (contagemPorTipo.get(tp) || 0) + 1);
+      if (ehTipoComputador(tp)) qtdComputadores += 1;
+    }
+
+    const tiposOrdenados = Array.from(contagemPorTipo.keys()).sort((a, b) =>
+      a.localeCompare(b, "pt-BR", { sensitivity: "base" })
+    );
+
+    const selTipo = obterElemento("exp-conf-tipo");
+    let opcoes = `<option value="">Todos os equipamentos desta conferência (${esperados.length})</option>`;
+    if (qtdComputadores > 0) {
+      opcoes += `<option value="__COMPUTADORES__">Computadores — Desktop + Notebook + Mini PC (${qtdComputadores})</option>`;
+    }
+    opcoes += tiposOrdenados
+      .map((t) => `<option value="${escaparHtml(t)}">${escaparHtml(t)} (${contagemPorTipo.get(t)})</option>`)
+      .join("");
+    selTipo.innerHTML = opcoes;
+    selTipo.value = "";
+
+    obterElemento("exp-conf-status").value = "";
+    obterElemento("exp-conf-subtitulo").textContent = detalhe.sessao.nome || `Conferência #${detalhe.sessao.id}`;
+    obterElemento("exp-conf-aviso-concluida").classList.toggle("oculto", !aoConcluir);
+    this.modais.abrir("modal-exportar-conferencia");
   }
 
   async confirmarExclusaoSessao(sessaoId, nomeSessao = "") {

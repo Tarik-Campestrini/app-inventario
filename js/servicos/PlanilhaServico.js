@@ -1,5 +1,6 @@
 import { formatarDataHora } from "../nucleo/utilitarios.js";
 import { Equipamento } from "../modelos/Equipamento.js";
+import { equipamentoCombinaTipo, formatarRotuloTipoFiltro } from "../modelos/SessaoConferencia.js";
 
 const APELIDOS_COLUNAS = {
   // Nome / Hostname (GLPI)
@@ -834,72 +835,133 @@ export class PlanilhaServico {
     this.exportarGlpiCsv(equipamentos);
   }
 
-  exportarRelatorioConferenciaExcel(detalhe, nomeRegional = "") {
-    const XLSX = obterXlsx();
-    const s = detalhe.sessao;
+  _filtrarItensConferencia(detalhe, { tipo = "", statusConferencia = "" } = {}) {
     const mapaConf = new Map(detalhe.conferidos.map((c) => [c.equipamentoId, c]));
     const vistos = new Set();
-    const linhas = [];
+    const registros = [];
 
     for (const eq of this._ordenarPorNome(detalhe.esperados)) {
       vistos.add(eq.id);
-      const item = mapaConf.get(eq.id);
-      linhas.push({
-        Nome: eq.nome,
-        "Número de inventário": eq.patrimonio,
-        "Nº Série (Cadastrado)": eq.numeroSerie,
-        Tipo: eq.tipo,
-        "Marca/Modelo": [eq.marca, eq.modelo].filter(Boolean).join(" "),
-        "Local Cadastrado": eq.localizacao,
-        "Status Conferência": item ? (item.status === "ok" ? "OK" : "Divergente") : "Pendente",
-        "Nº Série Informado": item ? item.numeroSerieInformado : "",
-        "Local Encontrado": item ? item.localEncontrado : "",
-        "Observação": item ? item.observacao : "",
-        "Conferido por": item ? item.usuarioNome : "",
-        "Data/Hora": item ? formatarDataHora(item.conferidoEm) : "",
-      });
+      const item = mapaConf.get(eq.id) || null;
+      const statusItem = item ? item.status : "pendente";
+      registros.push({ eq, item, statusItem, foraDoFiltro: false });
     }
 
     for (const item of detalhe.conferidos) {
       if (vistos.has(item.equipamentoId)) continue;
-      linhas.push({
-        Nome: "",
-        "Número de inventário": item.patrimonio,
-        "Nº Série (Cadastrado)": item.numeroSerieCadastrado,
-        Tipo: "",
-        "Marca/Modelo": item.equipamentoResumo,
-        "Local Cadastrado": item.localCadastrado,
-        "Status Conferência": item.status === "ok" ? "OK (fora do filtro)" : "Divergente (fora do filtro)",
-        "Nº Série Informado": item.numeroSerieInformado,
-        "Local Encontrado": item.localEncontrado,
-        "Observação": item.observacao,
-        "Conferido por": item.usuarioNome,
-        "Data/Hora": item.conferidoEm ? formatarDataHora(item.conferidoEm) : "",
-      });
+      const eqFicticio = {
+        id: item.equipamentoId,
+        nome: "",
+        entidade: "",
+        tipo: "",
+        marca: "",
+        modelo: item.equipamentoResumo || "",
+        patrimonio: item.patrimonio || "",
+        status: "Em Uso",
+        responsavel: "",
+        numeroSerie: item.numeroSerieCadastrado || "",
+        localizacao: item.localCadastrado || "",
+        conectividadeIp: "",
+        rede: "",
+        atualizadoEm: item.conferidoEm,
+        ultimaConferenciaEm: item.conferidoEm,
+        criadoEm: item.conferidoEm,
+      };
+      registros.push({ eq: eqFicticio, item, statusItem: item.status, foraDoFiltro: true });
     }
+
+    return registros.filter((r) => {
+      const bateTipo = !tipo || equipamentoCombinaTipo(r.eq.tipo, tipo);
+      const bateStatus = !statusConferencia || r.statusItem === statusConferencia;
+      return bateTipo && bateStatus;
+    });
+  }
+
+  exportarRelatorioConferenciaExcel(detalhe, { nomeRegional = "", tipo = "", statusConferencia = "" } = {}) {
+    const XLSX = obterXlsx();
+    const s = detalhe.sessao;
+    const filtrados = this._filtrarItensConferencia(detalhe, { tipo, statusConferencia });
+    if (filtrados.length === 0) {
+      throw new Error("Nenhum equipamento encontrado para os filtros escolhidos nesta conferência.");
+    }
+
+    const linhas = filtrados.map(({ eq, item, foraDoFiltro }) => {
+      let statusRotulo = "Pendente";
+      if (item) {
+        if (foraDoFiltro) {
+          statusRotulo = item.status === "ok" ? "OK (fora do filtro)" : "Divergente (fora do filtro)";
+        } else {
+          statusRotulo = item.status === "ok" ? "OK" : "Divergente";
+        }
+      }
+      return {
+        Nome: eq.nome || "",
+        "Número de inventário": eq.patrimonio || "",
+        "Nº Série (Cadastrado)": eq.numeroSerie || "",
+        Tipo: eq.tipo || "",
+        "Marca/Modelo": [eq.marca, eq.modelo].filter(Boolean).join(" "),
+        "Local Cadastrado": eq.localizacao || "",
+        "Status Conferência": statusRotulo,
+        "Nº Série Informado": item ? item.numeroSerieInformado : "",
+        "Local Encontrado": item ? item.localEncontrado : "",
+        "Observação": item ? item.observacao : "",
+        "Conferido por": item ? item.usuarioNome : "",
+        "Data/Hora": item && item.conferidoEm ? formatarDataHora(item.conferidoEm) : "",
+      };
+    });
+
+    const rotuloStatus =
+      statusConferencia === "ok"
+        ? "Somente Conferidos OK"
+        : statusConferencia === "divergente"
+        ? "Somente Divergentes"
+        : statusConferencia === "pendente"
+        ? "Somente Pendentes"
+        : "Todos (OK + Divergentes + Pendentes)";
+
+    const qtdOk = filtrados.filter((r) => r.statusItem === "ok").length;
+    const qtdDiv = filtrados.filter((r) => r.statusItem === "divergente").length;
+    const qtdPend = filtrados.filter((r) => r.statusItem === "pendente").length;
 
     const linhasResumo = [
       { Campo: "Conferência", Valor: s.nome || `#${s.id}` },
       { Campo: "Regional", Valor: nomeRegional || "—" },
-      { Campo: "Status", Valor: s.estaAberta ? "Em andamento" : "Concluída" },
-      { Campo: "Tipo Filtrado", Valor: s.rotuloTipoFiltro || "Todos os equipamentos" },
+      { Campo: "Status da Sessão", Valor: s.estaAberta ? "Em andamento" : "Concluída" },
+      { Campo: "Escopo da Conferência", Valor: s.rotuloTipoFiltro || "Todos os equipamentos" },
       { Campo: "Local Filtrado", Valor: s.localFiltro || "Todos os locais" },
+      { Campo: "Filtro deste Relatório (Tipo)", Valor: formatarRotuloTipoFiltro(tipo) },
+      { Campo: "Filtro deste Relatório (Resultado)", Valor: rotuloStatus },
       { Campo: "Criada por", Valor: s.criadoPorNome || "—" },
       { Campo: "Criada em", Valor: s.criadoEm ? formatarDataHora(s.criadoEm) : "—" },
       { Campo: "Concluída em", Valor: s.concluidaEm ? formatarDataHora(s.concluidaEm) : "—" },
-      { Campo: "Total Esperado", Valor: s.totalEsperado },
-      { Campo: "Conferidos OK", Valor: s.totalOk },
-      { Campo: "Divergentes", Valor: s.totalDivergente },
-      { Campo: "Pendentes", Valor: s.totalPendente },
-      { Campo: "Progresso", Valor: s.percentualFormatado },
+      { Campo: "Itens neste Relatório", Valor: filtrados.length },
+      { Campo: "Conferidos OK", Valor: qtdOk },
+      { Campo: "Divergentes", Valor: qtdDiv },
+      { Campo: "Pendentes", Valor: qtdPend },
+      { Campo: "Progresso Geral da Sessão", Valor: s.percentualFormatado },
       { Campo: "Observações", Valor: s.observacoes || "" },
     ];
 
     const pasta = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhasResumo), "Resumo");
     XLSX.utils.book_append_sheet(pasta, XLSX.utils.json_to_sheet(linhas), "Conferencia");
-    const slugNome = (normalizarCabecalho(s.nome) || `sessao_${s.id}`).slice(0, 40);
-    XLSX.writeFile(pasta, `conferencia_${slugNome}_${sufixoDataArquivo()}.xlsx`);
+    const slugNome = (normalizarCabecalho(s.nome) || `sessao_${s.id}`).slice(0, 32);
+    const slugTipo = tipo ? `_${normalizarCabecalho(formatarRotuloTipoFiltro(tipo)).slice(0, 20)}` : "";
+    XLSX.writeFile(pasta, `conferencia_${slugNome}${slugTipo}_${sufixoDataArquivo()}.xlsx`);
+    return filtrados.length;
+  }
+
+  exportarRelatorioConferenciaCsv(detalhe, { tipo = "", statusConferencia = "" } = {}) {
+    const s = detalhe.sessao;
+    const filtrados = this._filtrarItensConferencia(detalhe, { tipo, statusConferencia });
+    if (filtrados.length === 0) {
+      throw new Error("Nenhum equipamento encontrado para os filtros escolhidos nesta conferência.");
+    }
+    const equipamentos = filtrados.map((r) => r.eq);
+    const slugNome = (normalizarCabecalho(s.nome) || `sessao_${s.id}`).slice(0, 28);
+    const slugTipo = tipo ? `_${normalizarCabecalho(formatarRotuloTipoFiltro(tipo)).slice(0, 18)}` : "";
+    this.exportarGlpiCsv(equipamentos, `conferencia_${slugNome}${slugTipo}`);
+    return equipamentos.length;
   }
 
   // =========================================================================

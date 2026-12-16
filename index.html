@@ -10,10 +10,10 @@
   <title>PatrimônioTI — Inventário de Equipamentos</title>
   <link rel="manifest" href="./manifest.json" />
   <link rel="icon" href="./imagens/icone.svg" type="image/svg+xml" />
-  <link rel="stylesheet" href="./estilos/variaveis.css?v=28" />
-  <link rel="stylesheet" href="./estilos/layout.css?v=28" />
-  <link rel="stylesheet" href="./estilos/componentes.css?v=28" />
-  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=28" />
+  <link rel="stylesheet" href="./estilos/variaveis.css?v=29" />
+  <link rel="stylesheet" href="./estilos/layout.css?v=29" />
+  <link rel="stylesheet" href="./estilos/componentes.css?v=29" />
+  <link rel="stylesheet" href="./estilos/leitor_camera.css?v=29" />
 </head>
 <body>
   <div id="avisos-container" class="avisos-container"></div>
@@ -254,7 +254,7 @@
             <div class="cartao-cabecalho">
               <button class="botao botao-fantasma botao-pequeno" id="btn-voltar-conferencias">← Voltar</button>
               <div class="barra-acoes">
-                <button class="botao botao-contorno botao-pequeno" id="btn-exportar-conferencia">Baixar Relatório (.xlsx)</button>
+                <button class="botao botao-contorno botao-pequeno" id="btn-exportar-conferencia">Baixar Relatório</button>
                 <button class="botao botao-alerta botao-pequeno" id="btn-alternar-status-conferencia">Concluir</button>
                 <button class="botao botao-perigo botao-pequeno oculto" id="btn-excluir-conferencia">Excluir</button>
               </div>
@@ -670,6 +670,45 @@
     </div>
   </div>
 
+  <!-- MODAL: BAIXAR RELATÓRIO DA CONFERÊNCIA (CSV / EXCEL POR EQUIPAMENTO) -->
+  <div id="modal-exportar-conferencia" class="modal-fundo oculto">
+    <div class="modal-painel">
+      <div class="modal-cabecalho">
+        <h3>Baixar Relatório da Conferência</h3>
+        <button class="modal-fechar" data-fechar-modal="modal-exportar-conferencia">&times;</button>
+      </div>
+      <div id="exp-conf-aviso-concluida" class="alerta alerta-info oculto">
+        <strong>Conferência concluída!</strong> Escolha abaixo qual equipamento e formato (CSV ou Excel) deseja baixar.
+      </div>
+      <p style="font-size: 0.88rem; color: #475569; margin-bottom: 12px;">
+        Sessão: <strong id="exp-conf-subtitulo"></strong>
+      </p>
+      <div class="grupo-campo">
+        <label for="exp-conf-tipo">Tipo de Equipamento</label>
+        <select id="exp-conf-tipo" class="campo">
+          <option value="">Todos os equipamentos desta conferência</option>
+        </select>
+      </div>
+      <div class="grupo-campo">
+        <label for="exp-conf-status">Resultado da Conferência (opcional)</label>
+        <select id="exp-conf-status" class="campo">
+          <option value="">Todos (OK + Divergentes + Pendentes)</option>
+          <option value="ok">Somente Conferidos OK</option>
+          <option value="divergente">Somente Divergentes</option>
+          <option value="pendente">Somente Pendentes</option>
+        </select>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px;">
+        <button type="button" id="btn-exportar-conf-csv" class="botao botao-primario" style="flex: 1 1 180px;">
+          Baixar CSV (.csv)
+        </button>
+        <button type="button" id="btn-exportar-conf-xlsx" class="botao botao-sucesso" style="flex: 1 1 180px;">
+          Baixar Excel (.xlsx)
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- MODAL: PLANILHAS (ASSISTENTE INTELIGENTE DE IMPORTAÇÃO / EXPORTAÇÃO) -->
   <div id="modal-planilhas" class="modal-fundo oculto">
     <div class="modal-painel modal-painel-largo">
@@ -970,6 +1009,6 @@
   <script src="./vendor/supabase.min.js"></script>
   <script src="./vendor/xlsx.full.min.js"></script>
   <script src="./vendor/zxing-reader.js"></script>
-  <script type="module" src="./js/principal.js?v=28"></script>
+  <script type="module" src="./js/principal.js?v=29"></script>
 </body>
 </html>

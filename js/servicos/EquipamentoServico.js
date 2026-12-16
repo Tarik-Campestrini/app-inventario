@@ -238,134 +238,110 @@ export class EquipamentoServico {
 
     const sb = obterClienteSupabase();
     const regId = Number(regionalId);
+    const limpoSeguro = sanitizarTermoOr(limpo);
     const semEspacos = limpo.replace(/\s+/g, "");
+    const candidatosSerie = this.extrairCandidatosSerial(limpo);
+    const candidatosSerieMin = new Set(candidatosSerie.map((c) => c.toLowerCase()));
+
+    // Monta UMA única consulta combinada (patrimônio + nº de série + prefixos SDR/SGRI + hostname)
+    // para eliminar múltiplas viagens sequenciais ao servidor.
+    const filtros = [];
+    const adicionarFiltro = (clausula) => {
+      if (clausula && !filtros.includes(clausula)) filtros.push(clausula);
+    };
+
+    if (limpoSeguro) {
+      adicionarFiltro(`patrimonio.ilike.${limpoSeguro}`);
+      adicionarFiltro(`numero_serie.ilike.${limpoSeguro}`);
+      adicionarFiltro(`nome.ilike.${limpoSeguro}`);
+    }
+
+    // Padrões de patrimônio (prefixo + número, ou etiqueta antiga SDR somente numérica)
+    const mPref = semEspacos.match(/^([A-Za-z]{2,8})[- ]?(\d{1,8})$/);
+    if (mPref) {
+      const pref = mPref[1].toUpperCase();
+      const digitos = mPref[2];
+      const seis = digitos.replace(/^0+/, "").padStart(6, "0");
+      [`%${pref} ${seis}%`, `%${pref}${seis}%`, `%${pref} ${digitos}%`, `%${pref}${digitos}%`].forEach((p) => {
+        adicionarFiltro(`patrimonio.ilike.${p}`);
+      });
+    } else if (/^\d{1,8}$/.test(semEspacos)) {
+      const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
+      [`%SDR ${seisDigitos}%`, `%SDR${seisDigitos}%`, `%SDR ${semEspacos}%`, `%SDR${semEspacos}%`].forEach((p) => {
+        adicionarFiltro(`patrimonio.ilike.${p}`);
+      });
+    }
+
+    // Variações inteligentes de número de série (Lenovo S/1S..., SN:, S/N:, tokens QR)
+    for (const c of candidatosSerie) {
+      adicionarFiltro(`numero_serie.ilike.${c}`);
+    }
+
     let data = null;
     let encontradoPor = "patrimonio";
 
-    // 1. Busca exata por patrimônio na regional ativa
-    const r1 = await sb
-      .from("equipamentos")
-      .select(SELECT_EQUIPAMENTO)
-      .eq("regional_id", regId)
-      .ilike("patrimonio", limpo)
-      .limit(1)
-      .maybeSingle();
-    if (r1.error) throw new Error(traduzirErroSupabase(r1.error));
-    data = r1.data;
-
-    // 2. Busca exata por número de série (antes de heurísticas parciais de patrimônio)
-    if (!data) {
-      const rSerieExata = await sb
+    if (filtros.length > 0) {
+      const respUnica = await sb
         .from("equipamentos")
         .select(SELECT_EQUIPAMENTO)
         .eq("regional_id", regId)
-        .ilike("numero_serie", limpo)
-        .limit(1)
-        .maybeSingle();
-      if (rSerieExata.error) throw new Error(traduzirErroSupabase(rSerieExata.error));
-      if (rSerieExata.data) {
-        data = rSerieExata.data;
-        encontradoPor = "numero_serie";
-      }
-    }
+        .or(filtros.join(","))
+        .limit(8);
+      if (respUnica.error) throw new Error(traduzirErroSupabase(respUnica.error));
 
-    // 3. Prefixo + número de patrimônio (com/sem espaço, inclusive patrimônio duplo)
-    if (!data) {
-      const mPref = semEspacos.match(/^([A-Za-z]{2,8})[- ]?(\d{1,8})$/);
-      if (mPref) {
-        const pref = mPref[1].toUpperCase();
-        const digitos = mPref[2];
-        const seis = digitos.replace(/^0+/, "").padStart(6, "0");
-        const padroes = [`%${pref} ${seis}%`, `%${pref}${seis}%`, `%${pref} ${digitos}%`, `%${pref}${digitos}%`];
-        const r2 = await sb
-          .from("equipamentos")
-          .select(SELECT_EQUIPAMENTO)
-          .eq("regional_id", regId)
-          .or(padroes.map((p) => `patrimonio.ilike.${p}`).join(","))
-          .limit(1)
-          .maybeSingle();
-        if (r2.error) throw new Error(traduzirErroSupabase(r2.error));
-        data = r2.data;
-      }
-    }
+      const encontrados = respUnica.data || [];
+      if (encontrados.length > 0) {
+        const alvoMin = limpo.toLowerCase();
+        const exatoPat = encontrados.find((e) => String(e.patrimonio || "").trim().toLowerCase() === alvoMin);
+        const exatoSerie = encontrados.find((e) => String(e.numero_serie || "").trim().toLowerCase() === alvoMin);
+        const serieCandidato = encontrados.find((e) =>
+          candidatosSerieMin.has(String(e.numero_serie || "").trim().toLowerCase())
+        );
+        const exatoNome = encontrados.find((e) => String(e.nome || "").trim().toLowerCase() === alvoMin);
 
-    // 4. Etiqueta antiga SDR (só números)
-    if (!data && /^\d{1,8}$/.test(semEspacos)) {
-      const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
-      const candidatos = [`%SDR ${seisDigitos}%`, `%SDR${seisDigitos}%`, `%SDR ${semEspacos}%`, `%SDR${semEspacos}%`];
-      const r3 = await sb
-        .from("equipamentos")
-        .select(SELECT_EQUIPAMENTO)
-        .eq("regional_id", regId)
-        .or(candidatos.map((c) => `patrimonio.ilike.${c}`).join(","))
-        .limit(1)
-        .maybeSingle();
-      if (r3.error) throw new Error(traduzirErroSupabase(r3.error));
-      data = r3.data;
-
-      if (!data) {
-        const r3b = await sb
-          .from("equipamentos")
-          .select(SELECT_EQUIPAMENTO)
-          .eq("regional_id", regId)
-          .ilike("patrimonio", `%${seisDigitos}%`)
-          .limit(1)
-          .maybeSingle();
-        if (r3b.error) throw new Error(traduzirErroSupabase(r3b.error));
-        data = r3b.data;
-      }
-    }
-
-    // 5. Busca inteligente por número de série (remove prefixos de fábrica como S, SN, S/N, 1S... Lenovo/Dell/HP)
-    if (!data) {
-      const candidatosSerie = this.extrairCandidatosSerial(limpo);
-      if (candidatosSerie.length > 0) {
-        const rSerieVar = await sb
-          .from("equipamentos")
-          .select(SELECT_EQUIPAMENTO)
-          .eq("regional_id", regId)
-          .or(candidatosSerie.map((c) => `numero_serie.ilike.${c}`).join(","))
-          .limit(1)
-          .maybeSingle();
-        if (rSerieVar.error) throw new Error(traduzirErroSupabase(rSerieVar.error));
-        if (rSerieVar.data) {
-          data = rSerieVar.data;
+        if (exatoPat) {
+          data = exatoPat;
+          encontradoPor = "patrimonio";
+        } else if (exatoSerie) {
+          data = exatoSerie;
           encontradoPor = "numero_serie";
+        } else if (serieCandidato) {
+          data = serieCandidato;
+          encontradoPor = "numero_serie";
+        } else if (exatoNome) {
+          data = exatoNome;
+          encontradoPor = "nome";
+        } else {
+          data = encontrados[0];
+          encontradoPor = "patrimonio";
         }
       }
     }
 
-    // 6. Busca por Nome / Hostname
+    // Fallback parcial único (só dispara se a busca principal não encontrar nada)
     if (!data) {
-      const rNome = await sb
-        .from("equipamentos")
-        .select(SELECT_EQUIPAMENTO)
-        .eq("regional_id", regId)
-        .ilike("nome", limpo)
-        .limit(1)
-        .maybeSingle();
-      if (rNome.error) throw new Error(traduzirErroSupabase(rNome.error));
-      if (rNome.data) {
-        data = rNome.data;
-        encontradoPor = "nome";
+      const fallbacks = [];
+      if (/^\d{1,8}$/.test(semEspacos)) {
+        const seisDigitos = semEspacos.replace(/^0+/, "").padStart(6, "0");
+        fallbacks.push(`patrimonio.ilike.%${seisDigitos}%`);
       }
-    }
-
-    // 7. Fallback parcial seguro por número de série (ex.: leitura sem prefixo ou parte do serial)
-    if (!data) {
       const serieParcial = sanitizarTermoOr(semEspacos);
       if (serieParcial.length >= 5) {
-        const rSerieParcial = await sb
+        fallbacks.push(`numero_serie.ilike.%${serieParcial}%`);
+      }
+      if (fallbacks.length > 0) {
+        const respFallback = await sb
           .from("equipamentos")
           .select(SELECT_EQUIPAMENTO)
           .eq("regional_id", regId)
-          .ilike("numero_serie", `%${serieParcial}%`)
+          .or(fallbacks.join(","))
           .limit(1)
           .maybeSingle();
-        if (rSerieParcial.error) throw new Error(traduzirErroSupabase(rSerieParcial.error));
-        if (rSerieParcial.data) {
-          data = rSerieParcial.data;
-          encontradoPor = "numero_serie";
+        if (respFallback.error) throw new Error(traduzirErroSupabase(respFallback.error));
+        if (respFallback.data) {
+          data = respFallback.data;
+          const sNorm = String(data.numero_serie || "").toLowerCase();
+          encontradoPor = serieParcial && sNorm.includes(serieParcial.toLowerCase()) ? "numero_serie" : "patrimonio";
         }
       }
     }

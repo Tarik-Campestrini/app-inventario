@@ -1,6 +1,16 @@
 import { exibirAviso, obterElemento, tocarSomLeitura } from "../nucleo/utilitarios.js";
 
-const OPCOES_ZXING = {
+const OPCOES_ZXING_RAPIDO = {
+  formats: ["Code128", "Code39", "Code93", "ITF", "QRCode", "DataMatrix"],
+  tryHarder: true,
+  tryRotate: false,
+  tryInvert: false,
+  tryDownscale: false,
+  minLineCount: 2,
+  maxNumberOfSymbols: 1,
+};
+
+const OPCOES_ZXING_COMPLETO = {
   formats: [
     "Code128",
     "Code39",
@@ -111,7 +121,7 @@ export class LeitorCamera {
         if (!window.ZXingWASM || !window.ZXingWASM.readBarcodes) {
           throw new Error("Motor ZXing-WASM indisponível");
         }
-        const resultados = await window.ZXingWASM.readBarcodes(arquivo, OPCOES_ZXING);
+        const resultados = await window.ZXingWASM.readBarcodes(arquivo, OPCOES_ZXING_COMPLETO);
         if (resultados && resultados.length > 0 && resultados[0].text) {
           this._concluirLeitura(resultados[0].text, resultados[0].format || "Foto");
           return;
@@ -259,11 +269,12 @@ export class LeitorCamera {
     if (!vw || !vh) return null;
 
     this.contadorCiclos += 1;
-    const usarFaixaCentral = this.contadorCiclos % 2 === 1;
+    const modoCompleto = this.contadorCiclos % 3 === 0;
 
-    if (usarFaixaCentral) {
-      const largura = Math.min(vw, 1280);
-      const altura = Math.min(Math.floor(vh * 0.6), 640);
+    if (!modoCompleto) {
+      // Faixa central em resolução nativa 1:1 — foco máximo em códigos finos de nº de série
+      const largura = Math.min(vw, 1440);
+      const altura = Math.min(Math.floor(vh * 0.45), 520);
       const sx = Math.floor((vw - largura) / 2);
       const sy = Math.floor((vh - altura) / 2);
       this.canvas.width = largura;
@@ -277,7 +288,8 @@ export class LeitorCamera {
     }
 
     const dadosImagem = this.contextoCanvas.getImageData(0, 0, this.canvas.width, this.canvas.height);
-    const resultados = await window.ZXingWASM.readBarcodes(dadosImagem, OPCOES_ZXING);
+    const opcoes = modoCompleto ? OPCOES_ZXING_COMPLETO : OPCOES_ZXING_RAPIDO;
+    const resultados = await window.ZXingWASM.readBarcodes(dadosImagem, opcoes);
     if (resultados && resultados.length > 0 && resultados[0].text) {
       return { texto: resultados[0].text, formato: resultados[0].format || "Código" };
     }
@@ -373,11 +385,11 @@ export class LeitorCamera {
           }
         } catch {}
         if (token === this.tokenSessao) {
-          this.temporizador = setTimeout(ciclo, 140);
+          this.temporizador = setTimeout(ciclo, 80);
         }
       };
 
-      this.temporizador = setTimeout(ciclo, 240);
+      this.temporizador = setTimeout(ciclo, 150);
     } catch (err) {
       if (token !== this.tokenSessao) return;
       const msg = String((err && err.message) || err || "");
